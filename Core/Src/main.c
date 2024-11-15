@@ -19,36 +19,8 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 
-
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-/*** Globals *********/
-#include "reyax_driver.h"
-#define BUFFER_SIZE 50
-
-/*  The network will be the same for these two devices
-	The Network ID in LoRa communication, such as the one set by LoRa_SetNetworkID(15)
-	is a parameter used to define a group of devices that can communicate with each
-	other within a LoRa network.
-*/
-#define LoRa_NetworkID 13
-
-#define alphaAddress 1
-#define betaAddress 2
-
-// Alpha and Beta are buffers for the two Reyax
-uint8_t alphaRX_Buffer[BUFFER_SIZE]= {0};
-uint8_t alphaTX_Buffer[BUFFER_SIZE]= {0};
-
-uint8_t betaTX_Buffer[BUFFER_SIZE] = {0};
-uint8_t betaRX_Buffer[BUFFER_SIZE] = {0};
-
-// TTYRX_Buffer comes from the terminal console
-uint8_t TTYRX_Buffer[BUFFER_SIZE] = {0};
-
-UART_HandleTypeDef alphaUART,betaUART;
-
-uint8_t recvd_data; // byte in from USART
 
 /* USER CODE END Includes */
 
@@ -88,51 +60,6 @@ static void MX_USART3_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-#define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
-
-
-
-
-
-void Read_and_Transmit_Task()
-	{
-	uint8_t receive_byte;
-	uint8_t bytes_in =0;
-	uint8_t xmitmsg[] = "\n\rInput Line to Send from Alpha ->";
-	uint8_t sndmsg[] = "\n\rSending -> ";
-	uint8_t *xmitmsg_ptr = xmitmsg;
-	uint8_t *sndmsg_ptr = sndmsg;
-
-		bytes_in = 0;
-		receive_byte = 0;
-		// Send out the
-		HAL_UART_Transmit(&huart2, xmitmsg_ptr, 23, HAL_MAX_DELAY);
-
-		/* This task reads a line from the Serial/USB port and
-		 * transmits out to the REYAX using the drivers
-		 * Note that this is polling!  One byte at a time.  Very inefficient
-		 */
-		while (receive_byte != '\r')
-		{
-			while (HAL_UART_Receive(&huart2, &receive_byte, 1,10) != HAL_OK) HAL_Delay(1);
-			/* Now we have a byte, if it's a carriage return, send the string
-			 * If not, put it on the buffer
-			 */
-			TTYRX_Buffer[bytes_in] = receive_byte;
-			HAL_UART_Transmit(&huart2, &TTYRX_Buffer[bytes_in++] , 1, HAL_MAX_DELAY);  //echo each one as it's typed
-		}
-
-		TTYRX_Buffer[bytes_in++] = '\n'; // Add a line_feed
-		// Tell the User what we got and what we're sending
-		HAL_UART_Transmit(&huart2, sndmsg_ptr, 13, HAL_MAX_DELAY);
-		//HAL_UART_Transmit(&huart2, receive_buffer_ptr, bytes_in, HAL_MAX_DELAY);
-		HAL_UART_Transmit(&huart2, TTYRX_Buffer, bytes_in, HAL_MAX_DELAY);
-
-
-	}
-
-
-
 
 /* USER CODE END 0 */
 
@@ -168,11 +95,7 @@ int main(void)
   MX_USART2_UART_Init();
   MX_USART1_UART_Init();
   MX_USART3_UART_Init();
-
   /* USER CODE BEGIN 2 */
-
-  alphaUART = huart3;
-  betaUART = huart1;
 
   /* USER CODE END 2 */
 
@@ -181,25 +104,6 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-
-
-	// Set the buffer
-	setBuffer(alphaTX_Buffer, BUFFER_SIZE, "Hello from Alpha");
-	setBuffer(betaTX_Buffer, BUFFER_SIZE, "Hello from Beta");
-
-	// Set the network to both devices
-	LoRa_SetNetworkID(alphaUART,LoRa_NetworkID);
-	LoRa_SetNetworkID(betaUART,LoRa_NetworkID);
-
-	// Set up alpha to address 1
-	LoRa_SetAddress(alphaUART,alphaAddress);
-	LoRa_SetAddress(betaUART,betaAddress);
-
-
-
-
-	// Set up beta to address 1
-
 
     /* USER CODE BEGIN 3 */
   }
@@ -398,21 +302,6 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-
-/**
-  * @brief  Retargets the C library printf function to the USART.
-  * @param  None
-  * @retval None
-  */
-PUTCHAR_PROTOTYPE
-{
-  /* Place your implementation of fputc here */
-  /* e.g. write a character to the USART1 and Loop until the end of transmission */
-  HAL_UART_Transmit(&huart2, (uint8_t *)&ch, 1, 0xFFFF);
-
-  return ch;
-}
-
 
 /* USER CODE END 4 */
 
