@@ -17,15 +17,15 @@
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
     if (strstr(response, "+OK") == response) {
-        return MESSAGE_TYPE_OK;
+        return OK_MSG;
     } else if (strstr(response, "+RCV") == response) {
-        return MESSAGE_TYPE_RCV;
+        return RCV_MSG;
     } else if (strstr(response, "+ERROR") == response) {
-        return MESSAGE_TYPE_ERROR;
+        return ERROR_MSG;
     } else if (strstr(response, "+RESET") == response) {
-        return MESSAGE_TYPE_RESET;
+        return RESET_MSG;
     } else {
-        return MESSAGE_TYPE_UNKNOWN;
+        return UNKNOWN_MSG;
     }
 }
 
@@ -125,7 +125,7 @@ bool LoRa_ReceiveMessage(UART_HandleTypeDef uartHandle,char *messageBuffer, uint
 }
 
 
-void setBuffer(uint8_t *buffer, size_t bufferSize, const char *input) {
+void setBuffer(char *buffer, size_t bufferSize, const char *input) {
     size_t inputLength = strlen(input);
 
     // Ensure input fits in the buffer
@@ -139,3 +139,54 @@ void setBuffer(uint8_t *buffer, size_t bufferSize, const char *input) {
     // Add the null terminator
     buffer[inputLength] = '\0';
 }
+
+MessageQueueElement processReceivedData(const char *data) {
+
+		/* Look at the buffer, known to have been terminated by the \n\r, and get
+		 * message type and actual message and return a queue element
+		 */
+
+        int senderAddress = 0;
+        int messageLength = 0;
+        char message[100] = {0};  // Adjust size as needed
+        int rssi = 0;
+        int snr = 0;
+        messageType theMessageType;
+		MessageQueueElement    theQueueElement;
+
+    // Check for AT commands first
+    if (strncmp(data, "+OK", 3) == 0) {
+        printf("AT Command Response: OK\n");
+        theMessageType = OK_MSG;
+    } else if (strncmp(data, "+ERROR", 6) == 0) {
+        printf("AT Command Response: ERROR\n");
+        theMessageType = ERROR_MSG;
+    } else if (strncmp(data, "+RESET", 6) == 0) {
+        printf("AT Command Response: RESET\n");
+        theMessageType = RESET_MSG;
+    } else if (strncmp(data, "+RCV=", 5) == 0) {
+        theMessageType = RCV_MSG;
+
+        // Parse the LoRa message
+        if (sscanf(data, "+RCV=%d,%d,%[^,],%d,%d", &senderAddress, &messageLength, message, &rssi, &snr) == 5) {
+            printf("LoRa Message Received:\n");
+            printf("  Sender Address: %d\n", senderAddress);
+            printf("  Message Length: %d\n", messageLength);
+            printf("  Message: %s\n", message);
+            printf("  RSSI: %d\n", rssi);
+            printf("  SNR: %d\n", snr);
+
+            // Process the message as needed
+        } else {
+            printf("Invalid LoRa message format: %s\n", data);
+        }
+    } else {
+        // Handle unknown responses or commands
+        printf("Unknown data received: %s\n", data);
+    }
+    theQueueElement.theType    = theMessageType;
+    theQueueElement.theBuffer  = message;
+    return theQueueElement;
+}
+
+

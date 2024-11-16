@@ -38,14 +38,14 @@
 #define betaAddress 2
 
 // Alpha and Beta are buffers for the two Reyax
-uint8_t alphaRX_Buffer[BUFFER_SIZE]= {0};
-uint8_t alphaTX_Buffer[BUFFER_SIZE]= {0};
+char alphaRX_Buffer[BUFFER_SIZE]= {0};
+char alphaTX_Buffer[BUFFER_SIZE]= {0};
 
-uint8_t betaTX_Buffer[BUFFER_SIZE] = {0};
-uint8_t betaRX_Buffer[BUFFER_SIZE] = {0};
+char betaTX_Buffer[BUFFER_SIZE] = {0};
+char betaRX_Buffer[BUFFER_SIZE] = {0};
 
 // TTYRX_Buffer comes from the terminal console
-uint8_t TTYRX_Buffer[BUFFER_SIZE] = {0};
+char TTYRX_Buffer[BUFFER_SIZE] = {0};
 
 UART_HandleTypeDef *alphaUART,*betaUART;
 
@@ -521,7 +521,9 @@ PUTCHAR_PROTOTYPE
  *
  */
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+	{
+    MessageQueueElement element;
     if (huart == alphaUART)
     	{
         // Store the received byte in the buffer
@@ -533,6 +535,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         // Check for termination condition (\n\r)
         if (alphaRX_Index >= 2 && alphaRX_Buffer[alphaRX_Index - 2] == '\n' && alphaRX_Buffer[alphaRX_Index - 1] == '\r') {
             newlineFlag = 1; // Set flag to indicate end of message
+            // and put it on the queue
+            // decode the type and the data
+            element = processReceivedData(alphaRX_Buffer);
+            if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
+                printf("Failed to send message to queue!\n");
 			}
         // Re-enable the interrupt for the next byte
         HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
@@ -553,6 +560,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         // Re-enable the interrupt for the next byte
         HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
 		}
+    	}
 }
 
 
@@ -602,10 +610,10 @@ void GetAlphaRXTask(void *argument)
 			{
 			  // Process the received message
 			  printf("Message from alpha \n   Received Message Type: %d, Content: %s\n",
-			 receivedElement.type, receivedElement.messagebuf);
+			 receivedElement.theType, receivedElement.theBuffer);
 			  }
 		osDelay(1);
-  }
+	  }
   /* USER CODE END GetAlphaRXTask */
 }
 
@@ -631,7 +639,7 @@ void GetBetaRXTask(void *argument)
 		  {
 		  // Process the received message
 		  printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
-				 receivedElement.type, receivedElement.messagebuf);
+				 receivedElement.theType, receivedElement.theBuffer);
 		  }
 		osDelay(1);
 	  }

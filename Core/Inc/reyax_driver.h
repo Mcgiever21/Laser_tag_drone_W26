@@ -15,16 +15,16 @@
 // Incoming messages are going to be one of the following types:
 // See the documentation at:  Documents/LoRa-AT-Command-RYLR40x_RYLR89x_EN-8.pdf
 typedef enum {
-    MESSAGE_TYPE_OK,         // +OK
-    MESSAGE_TYPE_RCV,        // +RCV
-    MESSAGE_TYPE_ERROR,      // +ERROR
-    MESSAGE_TYPE_RESET,      // +RESET
-    MESSAGE_TYPE_READY,      // +READY
-    MESSAGE_TYPE_ADDRESS,    // +ADDRESS
-    MESSAGE_TYPE_NETWORK,    // +NETWORK
-    MESSAGE_TYPE_SEND,       // +SEND
-    MESSAGE_TYPE_FACTORY,    // +FACTORY
-    MESSAGE_TYPE_UNKNOWN     // Unknown or unsupported type
+    OK_MSG,         // +OK
+    RCV_MSG,        // +RCV
+    ERROR_MSG,      // +ERROR
+    RESET_MSG,      // +RESET
+    READY_MSG,      // +READY
+    ADDRESS_MSG,    // +ADDRESS
+    NETWORK_MSG,    // +NETWORK
+    SEND_MSG,       // +SEND
+    FACTORY_MSG,    // +FACTORY
+    UNKNOWN_MSG     // Unknown or unsupported type
 } messageType;
 
 // Now a Queue in which each element is a structure that has the messageType and the messageData
@@ -33,8 +33,8 @@ typedef enum {
 
 // Define the structure for queue elements
 typedef struct {
-    messageType type;                // The message type
-    char *messagebuf;              //  pointer to the message buffer
+    messageType theType;                // The message type
+    char *theBuffer;              //  pointer to the message buffer
 } MessageQueueElement;
 
 
@@ -48,7 +48,8 @@ void LoRa_SetAddress(UART_HandleTypeDef uartHandle,uint8_t address);
 void LoRa_SetNetworkID(UART_HandleTypeDef uartHandle,uint8_t networkID);
 void LoRa_SendMessage(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const char *message);
 void LoRa_SendBuffer(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize);
-void setBuffer(uint8_t *buffer, size_t bufferSize, const char *input);
+void setBuffer(char *buffer, size_t bufferSize, const char *input);
+MessageQueueElement processReceivedData(const char *data);
 
 
 #endif /* INC_REYAX_DRIVER_C_ */
