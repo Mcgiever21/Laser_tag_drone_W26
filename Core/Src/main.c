@@ -19,10 +19,10 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 
-
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 /*** Globals *********/
+#include <stdio.h>
 #include "reyax_driver.h"
 #define BUFFER_SIZE 50
 
@@ -46,7 +46,11 @@ uint8_t betaRX_Buffer[BUFFER_SIZE] = {0};
 // TTYRX_Buffer comes from the terminal console
 uint8_t TTYRX_Buffer[BUFFER_SIZE] = {0};
 
-UART_HandleTypeDef alphaUART,betaUART;
+UART_HandleTypeDef *alphaUART,*betaUART;
+
+uint8_t rxIndex = 0;  // Index for the buffer
+uint8_t byteReceived = 0; // Store the last received byte
+uint8_t newlineFlag = 0; // Flag to indicate end of message
 
 uint8_t recvd_data; // byte in from USART
 
@@ -131,6 +135,19 @@ void Read_and_Transmit_Task()
 
 	}
 
+void loop_reset()
+	{
+	// Just to see that we're reseting and sending
+	while (1) {
+	    // Receive 1 byte
+		// Send out a reset command every second, see if we get an ok
+		LoRa_SendCommand(huart1,"AT");
+		// Kick off the Receive UART with an interrupt
+        HAL_UART_Receive_IT(alphaUART, &byteReceived, 1);
+		printf("Sent Command\n\r");
+	    }
+	    HAL_Delay(1000);
+	}
 
 
 
@@ -168,11 +185,15 @@ int main(void)
   MX_USART2_UART_Init();
   MX_USART1_UART_Init();
   MX_USART3_UART_Init();
-
   /* USER CODE BEGIN 2 */
 
-  alphaUART = huart3;
-  betaUART = huart1;
+  alphaUART = &huart1;
+  betaUART = &huart3;
+  printf("Welcome to the REYAX Demo\n\r");
+
+
+  loop_reset();
+
 
   /* USER CODE END 2 */
 
@@ -181,25 +202,6 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-
-
-	// Set the buffer
-	setBuffer(alphaTX_Buffer, BUFFER_SIZE, "Hello from Alpha");
-	setBuffer(betaTX_Buffer, BUFFER_SIZE, "Hello from Beta");
-
-	// Set the network to both devices
-	LoRa_SetNetworkID(alphaUART,LoRa_NetworkID);
-	LoRa_SetNetworkID(betaUART,LoRa_NetworkID);
-
-	// Set up alpha to address 1
-	LoRa_SetAddress(alphaUART,alphaAddress);
-	LoRa_SetAddress(betaUART,betaAddress);
-
-
-
-
-	// Set up beta to address 1
-
 
     /* USER CODE BEGIN 3 */
   }
@@ -271,7 +273,7 @@ static void MX_USART1_UART_Init(void)
 
   /* USER CODE END USART1_Init 1 */
   huart1.Instance = USART1;
-  huart1.Init.BaudRate = 9600;
+  huart1.Init.BaudRate = 115200;
   huart1.Init.WordLength = UART_WORDLENGTH_8B;
   huart1.Init.StopBits = UART_STOPBITS_1;
   huart1.Init.Parity = UART_PARITY_NONE;
@@ -341,7 +343,7 @@ static void MX_USART3_UART_Init(void)
 
   /* USER CODE END USART3_Init 1 */
   huart3.Instance = USART3;
-  huart3.Init.BaudRate = 9600;
+  huart3.Init.BaudRate = 115200;
   huart3.Init.WordLength = UART_WORDLENGTH_8B;
   huart3.Init.StopBits = UART_STOPBITS_1;
   huart3.Init.Parity = UART_PARITY_NONE;
@@ -412,6 +414,34 @@ PUTCHAR_PROTOTYPE
 
   return ch;
 }
+/*          Interrupt service routine for UART RX
+ *
+ */
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+    if (huart == alphaUART) {
+        // Store the received byte in the buffer
+        alphaRX_Buffer[rxIndex++] = byteReceived;
+
+        // Check for overflow
+        if (rxIndex >= BUFFER_SIZE) {
+            rxIndex = 0; // Reset buffer to avoid overflow
+        }
+
+        // Check for termination condition (\n\r)
+        if (rxIndex >= 2 && alphaRX_Buffer[rxIndex - 2] == '\n' && alphaRX_Buffer[rxIndex - 1] == '\r') {
+            newlineFlag = 1; // Set flag to indicate end of message
+        }
+
+        // Re-enable the interrupt for the next byte
+        HAL_UART_Receive_IT(alphaUART, &byteReceived, 1);
+    }
+}
+
+
+
+
+
 
 
 /* USER CODE END 4 */
