@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -48,8 +49,10 @@ uint8_t TTYRX_Buffer[BUFFER_SIZE] = {0};
 
 UART_HandleTypeDef *alphaUART,*betaUART;
 
-uint8_t rxIndex = 0;  // Index for the buffer
-uint8_t byteReceived = 0; // Store the last received byte
+uint8_t alphaRX_Index = 0;  // Index for the buffer
+uint8_t betaRX_Index = 0;  // Index for the buffer
+uint8_t alphabyteReceived = 0; // Store the last received byte
+uint8_t betabyteReceived = 0; // Store the last received byte
 uint8_t newlineFlag = 0; // Flag to indicate end of message
 
 uint8_t recvd_data; // byte in from USART
@@ -57,6 +60,7 @@ uint8_t recvd_data; // byte in from USART
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
+typedef StaticQueue_t osStaticMessageQDef_t;
 /* USER CODE BEGIN PTD */
 
 /* USER CODE END PTD */
@@ -76,6 +80,49 @@ UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 UART_HandleTypeDef huart3;
 
+/* Definitions for defaultTask */
+osThreadId_t defaultTaskHandle;
+const osThreadAttr_t defaultTask_attributes = {
+  .name = "defaultTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
+};
+/* Definitions for AlphaRXTask */
+osThreadId_t AlphaRXTaskHandle;
+const osThreadAttr_t AlphaRXTask_attributes = {
+  .name = "AlphaRXTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for BetaRXTask */
+osThreadId_t BetaRXTaskHandle;
+const osThreadAttr_t BetaRXTask_attributes = {
+  .name = "BetaRXTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for alpha_receiveMessageQueue */
+osMessageQueueId_t alpha_receiveMessageQueueHandle;
+uint8_t alphareceiveMessageQueueBuffer[ 3 * sizeof( MessageQueueElement ) ];
+osStaticMessageQDef_t alphareceiveMessageQueueControlBlock;
+const osMessageQueueAttr_t alpha_receiveMessageQueue_attributes = {
+  .name = "alpha_receiveMessageQueue",
+  .cb_mem = &alphareceiveMessageQueueControlBlock,
+  .cb_size = sizeof(alphareceiveMessageQueueControlBlock),
+  .mq_mem = &alphareceiveMessageQueueBuffer,
+  .mq_size = sizeof(alphareceiveMessageQueueBuffer)
+};
+/* Definitions for beta_receiveMessageQueue */
+osMessageQueueId_t beta_receiveMessageQueueHandle;
+uint8_t beta_receiveMessageQueueBuffer[ 3 * sizeof( MessageQueueElement ) ];
+osStaticMessageQDef_t beta_receiveMessageQueueControlBlock;
+const osMessageQueueAttr_t beta_receiveMessageQueue_attributes = {
+  .name = "beta_receiveMessageQueue",
+  .cb_mem = &beta_receiveMessageQueueControlBlock,
+  .cb_size = sizeof(beta_receiveMessageQueueControlBlock),
+  .mq_mem = &beta_receiveMessageQueueBuffer,
+  .mq_size = sizeof(beta_receiveMessageQueueBuffer)
+};
 /* USER CODE BEGIN PV */
 
 /* USER CODE END PV */
@@ -86,6 +133,10 @@ static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_USART3_UART_Init(void);
+void StartDefaultTask(void *argument);
+void GetAlphaRXTask(void *argument);
+void GetBetaRXTask(void *argument);
+
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -143,7 +194,7 @@ void loop_reset()
 		// Send out a reset command every second, see if we get an ok
 		LoRa_SendCommand(huart1,"AT");
 		// Kick off the Receive UART with an interrupt
-        HAL_UART_Receive_IT(alphaUART, &byteReceived, 1);
+        HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
 		printf("Sent Command\n\r");
 	    HAL_Delay(1000);
 	    }
@@ -196,6 +247,58 @@ int main(void)
 
 
   /* USER CODE END 2 */
+
+  /* Init scheduler */
+  osKernelInitialize();
+
+  /* USER CODE BEGIN RTOS_MUTEX */
+  /* add mutexes, ... */
+  /* USER CODE END RTOS_MUTEX */
+
+  /* USER CODE BEGIN RTOS_SEMAPHORES */
+  /* add semaphores, ... */
+  /* USER CODE END RTOS_SEMAPHORES */
+
+  /* USER CODE BEGIN RTOS_TIMERS */
+  /* start timers, add new ones, ... */
+  /* USER CODE END RTOS_TIMERS */
+
+  /* Create the queue(s) */
+  /* creation of alpha_receiveMessageQueue */
+  alpha_receiveMessageQueueHandle = osMessageQueueNew (3, sizeof(MessageQueueElement), &alpha_receiveMessageQueue_attributes);
+
+  /* creation of beta_receiveMessageQueue */
+  beta_receiveMessageQueueHandle = osMessageQueueNew (3, sizeof(MessageQueueElement), &beta_receiveMessageQueue_attributes);
+
+  /* USER CODE BEGIN RTOS_QUEUES */
+  /* For a normal example, wouldn't need both alpha and beta queues.  Each side is going to
+   * have it's own processor and a single receive queue
+   */
+
+  /* USER CODE END RTOS_QUEUES */
+
+  /* Create the thread(s) */
+  /* creation of defaultTask */
+  defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
+
+  /* creation of AlphaRXTask */
+  AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
+
+  /* creation of BetaRXTask */
+  BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
+
+  /* USER CODE BEGIN RTOS_THREADS */
+  /* add threads, ... */
+  /* USER CODE END RTOS_THREADS */
+
+  /* USER CODE BEGIN RTOS_EVENTS */
+  /* add events, ... */
+  /* USER CODE END RTOS_EVENTS */
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
@@ -419,23 +522,37 @@ PUTCHAR_PROTOTYPE
  */
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-    if (huart == alphaUART) {
+    if (huart == alphaUART)
+    	{
         // Store the received byte in the buffer
-        alphaRX_Buffer[rxIndex++] = byteReceived;
-
+        alphaRX_Buffer[alphaRX_Index++] = alphabyteReceived;
         // Check for overflow
-        if (rxIndex >= BUFFER_SIZE) {
-            rxIndex = 0; // Reset buffer to avoid overflow
-        }
-
+        if (alphaRX_Index >= BUFFER_SIZE) {
+            alphaRX_Index = 0; // Reset buffer to avoid overflow
+			}
         // Check for termination condition (\n\r)
-        if (rxIndex >= 2 && alphaRX_Buffer[rxIndex - 2] == '\n' && alphaRX_Buffer[rxIndex - 1] == '\r') {
+        if (alphaRX_Index >= 2 && alphaRX_Buffer[alphaRX_Index - 2] == '\n' && alphaRX_Buffer[alphaRX_Index - 1] == '\r') {
             newlineFlag = 1; // Set flag to indicate end of message
-        }
-
+			}
         // Re-enable the interrupt for the next byte
-        HAL_UART_Receive_IT(alphaUART, &byteReceived, 1);
-    }
+        HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
+		}
+
+	if (huart == betaUART)
+		{
+        // Store the received byte in the buffer
+        betaRX_Buffer[betaRX_Index++] = betabyteReceived;
+        // Check for overflow
+        if (betaRX_Index >= BUFFER_SIZE) {
+            betaRX_Index = 0; // Reset buffer to avoid overflow
+			}
+        // Check for termination condition (\n\r)
+        if (betaRX_Index >= 2 && betaRX_Buffer[betaRX_Index - 2] == '\n' && betaRX_Buffer[betaRX_Index - 1] == '\r') {
+            newlineFlag = 1; // Set flag to indicate end of message
+			}
+        // Re-enable the interrupt for the next byte
+        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
+		}
 }
 
 
@@ -445,6 +562,102 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 
 
 /* USER CODE END 4 */
+
+/* USER CODE BEGIN Header_StartDefaultTask */
+/**
+  * @brief  Function implementing the defaultTask thread.
+  * @param  argument: Not used
+  * @retval None
+  */
+/* USER CODE END Header_StartDefaultTask */
+void StartDefaultTask(void *argument)
+{
+  /* USER CODE BEGIN 5 */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END 5 */
+}
+
+/* USER CODE BEGIN Header_GetAlphaRXTask */
+/**
+* @brief Function implementing the AlphaRXTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_GetAlphaRXTask */
+void GetAlphaRXTask(void *argument)
+{
+  /* USER CODE BEGIN GetAlphaRXTask */
+
+  MessageQueueElement receivedElement; // Place to store the data coming back
+
+  /* Infinite loop */
+  for(;;)
+	  {
+	  // Wait for a message to be available in the queue
+	  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
+			{
+			  // Process the received message
+			  printf("Message from alpha \n   Received Message Type: %d, Content: %s\n",
+			 receivedElement.type, receivedElement.messagebuf);
+			  }
+		osDelay(1);
+  }
+  /* USER CODE END GetAlphaRXTask */
+}
+
+
+
+
+/* USER CODE BEGIN Header_GetBetaRXTask */
+/**
+* @brief Function implementing the BetaRXTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_GetBetaRXTask */
+void GetBetaRXTask(void *argument)
+{
+  /* USER CODE BEGIN GetBetaRXTask */
+   MessageQueueElement receivedElement; // Place to store the data coming back
+  /* Infinite loop */
+  for(;;)
+	  {
+	  // Wait for a message to be available in the queue
+	  if (osMessageQueueGet(beta_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
+		  {
+		  // Process the received message
+		  printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
+				 receivedElement.type, receivedElement.messagebuf);
+		  }
+		osDelay(1);
+	  }
+  /* USER CODE END GetBetaRXTask */
+}
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM8 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM8) {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.
