@@ -537,7 +537,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			printf("Got an alpha message\r\n");
 			printf("\n");
             element = processReceivedData(alphaRX_Buffer);
-            if (osMessageQueuePut(&alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
+            if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
                 printf("Failed to send message to queue!\n"); }
 			alphaRX_Index = 0;
 			}
@@ -593,12 +593,10 @@ void StartDefaultTask(void *argument)
 	sample.theType = OK_MSG;
 	strncpy(sample.theBuffer, "Hello World Message", MAX_MESSAGE_LENGTH - 1);
   printf("\033\143");
-  printf("Welcome to the REYAX Demo\n\r");
-  if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) {
-	  printf("failed the sample\n\r");
-  }
+  // printf("Welcome to the REYAX Demo\n\r");
+  if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample\n\r"); }
 
-HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1);
+HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
 LoRa_SendCommand(alphaUART,"AT");
   for(;;)
   {
@@ -626,7 +624,7 @@ void GetAlphaRXTask(void *argument)
 	  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
 			  {
 			  // Process the received message
-			  printf("Message from alpha \n   Received Message Type: %d, Content: %s\n",
+			  printf("\n\rMessage from alpha \n   Received Message Type: %d, Content: %s\n",
 				 receivedElement.theType, receivedElement.theBuffer);
 			  }
 		osDelay(1);

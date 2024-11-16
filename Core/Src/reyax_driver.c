@@ -31,6 +31,14 @@ messageType parseMessageType(const char *response) {
 
 
 
+void sliceString(const char *data, char *result, int start, int length) {
+    // Copy the specified substring to result
+    strncpy(result, data + start, length);
+    result[length] = '\0';  // Null-terminate the result
+}
+
+
+
 void initialize_LoRa()
 	{
 	// LoRa_SendCommand(const char *cmd);
@@ -159,14 +167,22 @@ MessageQueueElement processReceivedData(const char *data) {
     if (strncmp(data, "+OK", 3) == 0) {
         printf("AT Command Response: OK\n");
         theMessageType = OK_MSG;
+        strncpy(theQueueElement.theBuffer,data+4,MAX_MESSAGE_LENGTH);
+    // strncpy(theQueueElement.theBuffer, message, MAX_MESSAGE_LENGTH - 1);
+
     } else if (strncmp(data, "+ERROR", 6) == 0) {
         printf("AT Command Response: ERROR\n");
         theMessageType = ERROR_MSG;
+        strncpy(theQueueElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
+
     } else if (strncmp(data, "+RESET", 6) == 0) {
         printf("AT Command Response: RESET\n");
         theMessageType = RESET_MSG;
+        strncpy(theQueueElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
+
     } else if (strncmp(data, "+RCV=", 5) == 0) {
         theMessageType = RCV_MSG;
+        strncpy(theQueueElement.theBuffer,data+6,MAX_MESSAGE_LENGTH);
 
         // Parse the LoRa message
         if (sscanf(data, "+RCV=%d,%d,%[^,],%d,%d", &senderAddress, &messageLength, message, &rssi, &snr) == 5) {
@@ -186,7 +202,6 @@ MessageQueueElement processReceivedData(const char *data) {
         printf("Unknown data received: %s\n", data);
     }
     theQueueElement.theType    = theMessageType;
-    strncpy(theQueueElement.theBuffer, "Hello World Message", MAX_MESSAGE_LENGTH - 1);
     return theQueueElement;
 }
 
