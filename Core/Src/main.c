@@ -145,8 +145,8 @@ void loop_reset()
 		// Kick off the Receive UART with an interrupt
         HAL_UART_Receive_IT(alphaUART, &byteReceived, 1);
 		printf("Sent Command\n\r");
-	    }
 	    HAL_Delay(1000);
+	    }
 	}
 
 

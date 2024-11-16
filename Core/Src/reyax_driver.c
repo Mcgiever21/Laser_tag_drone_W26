@@ -13,6 +13,39 @@
 
 
 
+// Incoming messages are going to be one of the following types:
+// See the documentation at:  Documents/LoRa-AT-Command-RYLR40x_RYLR89x_EN-8.pdf
+typedef enum {
+    MESSAGE_TYPE_OK,         // +OK
+    MESSAGE_TYPE_RCV,        // +RCV
+    MESSAGE_TYPE_ERROR,      // +ERROR
+    MESSAGE_TYPE_RESET,      // +RESET
+    MESSAGE_TYPE_READY,      // +READY
+    MESSAGE_TYPE_ADDRESS,    // +ADDRESS
+    MESSAGE_TYPE_NETWORK,    // +NETWORK
+    MESSAGE_TYPE_SEND,       // +SEND
+    MESSAGE_TYPE_FACTORY,    // +FACTORY
+    MESSAGE_TYPE_UNKNOWN     // Unknown or unsupported type
+} MessageType;
+
+
+////  Parse the message type
+MessageType parseMessageType(const char *response) {
+    if (strstr(response, "+OK") == response) {
+        return MESSAGE_TYPE_OK;
+    } else if (strstr(response, "+RCV") == response) {
+        return MESSAGE_TYPE_RCV;
+    } else if (strstr(response, "+ERROR") == response) {
+        return MESSAGE_TYPE_ERROR;
+    } else if (strstr(response, "+RESET") == response) {
+        return MESSAGE_TYPE_RESET;
+    } else {
+        return MESSAGE_TYPE_UNKNOWN;
+    }
+}
+
+
+
 void initialize_LoRa()
 	{
 	// LoRa_SendCommand(const char *cmd);
