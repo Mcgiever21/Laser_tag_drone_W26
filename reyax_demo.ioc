@@ -2,8 +2,9 @@
 CAD.formats=
 CAD.pinconfig=
 CAD.provider=
+FREERTOS.BinarySemaphores01=got_alpha_message,Dynamic,NULL,Available;got_beta_message,Dynamic,NULL,Available
 FREERTOS.FootprintOK=true
-FREERTOS.IPParameters=Tasks01,configUSE_NEWLIB_REENTRANT,Queues01,FootprintOK
+FREERTOS.IPParameters=Tasks01,configUSE_NEWLIB_REENTRANT,Queues01,FootprintOK,BinarySemaphores01
 FREERTOS.Queues01=alpha_receiveMessageQueue,3,MessageQueueElement,0,Static,alphareceiveMessageQueueBuffer,alphareceiveMessageQueueControlBlock;beta_receiveMessageQueue,3,MessageQueueElement,0,Static,beta_receiveMessageQueueBuffer,beta_receiveMessageQueueControlBlock
 FREERTOS.Tasks01=defaultTask,24,128,StartDefaultTask,Default,NULL,Dynamic,NULL,NULL;AlphaRXTask,8,128,GetAlphaRXTask,Default,NULL,Dynamic,NULL,NULL;BetaRXTask,8,128,GetBetaRXTask,Default,NULL,Dynamic,NULL,NULL
 FREERTOS.configUSE_NEWLIB_REENTRANT=1
@@ -225,4 +226,5 @@ VP_SYS_VS_tim8.Mode=TIM8
 VP_SYS_VS_tim8.Signal=SYS_VS_tim8
 board=NUCLEO-L476RG
 boardIOC=true
+rtos.0.ip=FREERTOS
 isbadioc=false

@@ -46,25 +46,26 @@ void LoRa_Init(UART_HandleTypeDef uartHandle)
 
 	////////////////////////////////////////////
 	// Function to send AT command and data
-void LoRa_SendCommand(UART_HandleTypeDef uartHandle, const char *cmd)
+void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
 {
 	////////////////////////////////////////////
     char buffer[50];
     snprintf(buffer, sizeof(buffer), "%s\r\n", cmd);
-    HAL_UART_Transmit(&uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
+    HAL_UART_Transmit(uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
+
 	}
 
 	////////////////////////////////////////////
 	// Function to receive data
-void LoRa_ReceiveResponse(UART_HandleTypeDef uartHandle,  char *responseBuffer, uint16_t maxLength)
+void LoRa_ReceiveResponse(UART_HandleTypeDef *uartHandle,  char *responseBuffer, uint16_t maxLength)
 {
 	////////////////////////////////////////////
-    HAL_UART_Receive(&uartHandle, (uint8_t *)responseBuffer, maxLength, HAL_MAX_DELAY);
+    // HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1);
 	}
 
 
 	////////////////////////////////////////////
-void LoRa_SetAddress(UART_HandleTypeDef uartHandle,uint8_t address)
+void LoRa_SetAddress(UART_HandleTypeDef *uartHandle,uint8_t address)
 {
 	////////////////////////////////////////////
     char command[20];
@@ -73,7 +74,7 @@ void LoRa_SetAddress(UART_HandleTypeDef uartHandle,uint8_t address)
 	}
 
 	////////////////////////////////////////////
-void LoRa_SetNetworkID(UART_HandleTypeDef uartHandle,uint8_t networkID)
+void LoRa_SetNetworkID(UART_HandleTypeDef *uartHandle,uint8_t networkID)
 {
 	////////////////////////////////////////////
     char command[20];
@@ -82,7 +83,7 @@ void LoRa_SetNetworkID(UART_HandleTypeDef uartHandle,uint8_t networkID)
 	}
 
 	////////////////////////////////////////////
-void LoRa_SendMessage(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const char *message)
+void LoRa_SendMessage(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const char *message)
 	{
 	////////////////////////////////////////////
     char command[50];
@@ -92,7 +93,7 @@ void LoRa_SendMessage(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const
 
 
 
-void LoRa_SendBuffer(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize)
+void LoRa_SendBuffer(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize)
 	{
 	// Pass in a buffer pointer and send it.
     char command[50 + bufferSize * 2]; // Allowing space for hex data encoding
@@ -111,7 +112,7 @@ void LoRa_SendBuffer(UART_HandleTypeDef uartHandle,uint8_t targetAddress, const 
 }
 
 
-bool LoRa_ReceiveMessage(UART_HandleTypeDef uartHandle,char *messageBuffer, uint16_t bufferLength)
+bool LoRa_ReceiveMessage(UART_HandleTypeDef *uartHandle,char *messageBuffer, uint16_t bufferLength)
 	{
     char response[100];
     LoRa_ReceiveResponse(uartHandle,response, sizeof(response));
@@ -185,7 +186,7 @@ MessageQueueElement processReceivedData(const char *data) {
         printf("Unknown data received: %s\n", data);
     }
     theQueueElement.theType    = theMessageType;
-    theQueueElement.theBuffer  = message;
+    strncpy(theQueueElement.theBuffer, "Hello World Message", MAX_MESSAGE_LENGTH - 1);
     return theQueueElement;
 }
 
