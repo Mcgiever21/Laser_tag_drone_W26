@@ -174,15 +174,14 @@ void Read_and_Transmit_Task()
 			 * If not, put it on the buffer
 			 */
 			TTYRX_Buffer[bytes_in] = receive_byte;
-			HAL_UART_Transmit(&huart2, &TTYRX_Buffer[bytes_in++] , 1, HAL_MAX_DELAY);  //echo each one as it's typed
+			HAL_UART_Transmit(&huart2, (uint8_t*) &TTYRX_Buffer[bytes_in++] , 1, HAL_MAX_DELAY);  //echo each one as it's typed
 		}
 
 		TTYRX_Buffer[bytes_in++] = '\n'; // Add a line_feed
 		// Tell the User what we got and what we're sending
 		HAL_UART_Transmit(&huart2, sndmsg_ptr, 13, HAL_MAX_DELAY);
 		//HAL_UART_Transmit(&huart2, receive_buffer_ptr, bytes_in, HAL_MAX_DELAY);
-		HAL_UART_Transmit(&huart2, TTYRX_Buffer, bytes_in, HAL_MAX_DELAY);
-
+		HAL_UART_Transmit(&huart2, (uint8_t*) &TTYRX_Buffer, bytes_in, HAL_MAX_DELAY);
 
 	}
 
@@ -541,6 +540,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
             if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
                 printf("Failed to send message to queue!\n");
 			}
+        }
         // Re-enable the interrupt for the next byte
         HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
 		}
@@ -556,11 +556,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         // Check for termination condition (\n\r)
         if (betaRX_Index >= 2 && betaRX_Buffer[betaRX_Index - 2] == '\n' && betaRX_Buffer[betaRX_Index - 1] == '\r') {
             newlineFlag = 1; // Set flag to indicate end of message
+            element = processReceivedData(betaRX_Buffer);
+		   if (osMessageQueuePut(beta_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
+			   printf("Failed to send message to betaqueue!\n");
+		   }
 			}
         // Re-enable the interrupt for the next byte
         HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
 		}
-    	}
 }
 
 
