@@ -11,8 +11,11 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include "reyax_driver.h"
-
-
+#include "cmsis_os.h"
+extern osSemaphoreId_t got_messageHandle;
+extern uint8_t alphabyteReceived;
+extern uint8_t betabyteReceived;
+extern UART_HandleTypeDef *alphaUART,*betaUART;
 
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
@@ -58,8 +61,18 @@ void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
 {
 	////////////////////////////////////////////
     char buffer[50];
+    uint8_t *byte_in_add;
     snprintf(buffer, sizeof(buffer), "%s\r\n", cmd);
+    // Turn on the receive interrupt everyt time a message gets sent
+    // so the OK can get back
+    byte_in_add = (uartHandle == alphaUART)? &alphabyteReceived:&betabyteReceived;
+    HAL_UART_Receive_IT(uartHandle, byte_in_add , 1); //start receiving messages before a command
     HAL_UART_Transmit(uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
+    // Wait for the OK
+    if (osSemaphoreAcquire(got_messageHandle, osWaitForever) == osOK)
+    	return;
+    else
+    	printf("No OK back from command\n");
 
 	}
 

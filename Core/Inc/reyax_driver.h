@@ -28,8 +28,14 @@ typedef enum {
 } messageType;
 
 // Now a Queue in which each element is a structure that has the messageType and the messageData
+#define osWaitForever 0xFFFFFFFFU
 
 #define MAX_MESSAGE_LENGTH 100 // Maximum length of the message string
+
+#define NETWORK_ID 13
+#define ALPHA_ADDRESS 1
+#define BETA_ADDRESS 2
+
 
 // Define the structure for queue elements
 typedef struct {

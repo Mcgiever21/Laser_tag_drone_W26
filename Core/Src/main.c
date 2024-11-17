@@ -124,15 +124,10 @@ const osMessageQueueAttr_t beta_receiveMessageQueue_attributes = {
   .mq_mem = &beta_receiveMessageQueueBuffer,
   .mq_size = sizeof(beta_receiveMessageQueueBuffer)
 };
-/* Definitions for got_alpha_message */
-osSemaphoreId_t got_alpha_messageHandle;
-const osSemaphoreAttr_t got_alpha_message_attributes = {
-  .name = "got_alpha_message"
-};
-/* Definitions for got_beta_message */
-osSemaphoreId_t got_beta_messageHandle;
-const osSemaphoreAttr_t got_beta_message_attributes = {
-  .name = "got_beta_message"
+/* Definitions for got_message */
+osSemaphoreId_t got_messageHandle;
+const osSemaphoreAttr_t got_message_attributes = {
+  .name = "got_message"
 };
 /* USER CODE BEGIN PV */
 
@@ -250,11 +245,8 @@ int main(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* Create the semaphores(s) */
-  /* creation of got_alpha_message */
-  got_alpha_messageHandle = osSemaphoreNew(1, 1, &got_alpha_message_attributes);
-
-  /* creation of got_beta_message */
-  got_beta_messageHandle = osSemaphoreNew(1, 1, &got_beta_message_attributes);
+  /* creation of got_message */
+  got_messageHandle = osSemaphoreNew(1, 1, &got_message_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -538,7 +530,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			printf("\n");
             element = processReceivedData(alphaRX_Buffer);
             if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
-                printf("Failed to send message to queue!\n"); }
+                printf("Failed to send alpha serial message to queue!\n"); }
 			alphaRX_Index = 0;
 			}
     	else
@@ -548,26 +540,27 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
 			}
         }
-
-	if (huart == betaUART)
-		{
+    if (huart == betaUART)
+    	{
         // Store the received byte in the buffer
-        betaRX_Buffer[betaRX_Index++] = betabyteReceived;
-        // Check for overflow
-        if (betaRX_Index >= BUFFER_SIZE) {
-            betaRX_Index = 0; // Reset buffer to avoid overflow
-			}
-        // Check for termination condition (\n\r)
-        if (betaRX_Index >= 2 && betaRX_Buffer[betaRX_Index - 2] == '\n' && betaRX_Buffer[betaRX_Index - 1] == '\r') {
+    	if  (betabyteReceived == TERMINATION_CHAR)
+			{ // Don't store it, just put it all on the queue
+			printf("Got an betaUART message\r\n");
+			printf("\n");
             element = processReceivedData(betaRX_Buffer);
-		   if (osMessageQueuePut(beta_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
-			   printf("Failed to send message to betaqueue!\n");
-		   }
+            if (osMessageQueuePut(beta_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
+                printf("Failed to send beta serial message to queue!\n"); }
+			betaRX_Index = 0;
 			}
-        // Re-enable the interrupt for the next byte
-        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
-		}
-}
+    	else
+			{
+			HAL_UART_Transmit(&huart2, &betabyteReceived, 1, HAL_MAX_DELAY);
+			betaRX_Buffer[betaRX_Index++] = betabyteReceived;
+			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
+			}
+        }
+
+	}
 
 
 
@@ -586,18 +579,38 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
-
   /* USER CODE BEGIN 5 */
   /* Infinite loop */
+	printf("\033\143");
+
+// 	HAL_UART_Transmit(&huart2, xmitmsg_ptr, 23, HAL_MAX_DELAY);
+
 	MessageQueueElement sample;
 	sample.theType = OK_MSG;
-	strncpy(sample.theBuffer, "Hello World Message", MAX_MESSAGE_LENGTH - 1);
-  printf("\033\143");
-  // printf("Welcome to the REYAX Demo\n\r");
-  if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample\n\r"); }
+	strncpy(sample.theBuffer, "Hello Alpha Sample Message", MAX_MESSAGE_LENGTH - 1);
 
-HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
-LoRa_SendCommand(alphaUART,"AT");
+  // printf("Welcome to the REYAX Demo\n\r");
+  // if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample alpha\n\r"); }
+	// strncpy(sample.theBuffer, "Hello Beta Sample Message", MAX_MESSAGE_LENGTH - 1);
+
+	sample.theType = ADDRESS_MSG;
+  // if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample beta\n\r"); }
+
+
+// HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
+// LoRa_SendCommand(alphaUART,"AT");
+
+// setup the network and the address for both:
+// Alpha
+
+	LoRa_SetNetworkID(alphaUART, NETWORK_ID);
+	LoRa_SetNetworkID(betaUART, NETWORK_ID);
+	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
+	LoRa_SetAddress(betaUART, BETA_ADDRESS);
+
+HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
+LoRa_SendCommand(betaUART,"AT");
+
   for(;;)
   {
     osDelay(1);
@@ -613,7 +626,7 @@ LoRa_SendCommand(alphaUART,"AT");
 */
 /* USER CODE END Header_GetAlphaRXTask */
 void GetAlphaRXTask(void *argument)
-	{
+{
   /* USER CODE BEGIN GetAlphaRXTask */
 
   MessageQueueElement receivedElement; // Place to store the data coming back
@@ -621,7 +634,8 @@ void GetAlphaRXTask(void *argument)
   /* Infinite loop */
   for(;;)
 	  {
-	  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
+		  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
+
 			  {
 			  // Process the received message
 			  printf("\n\rMessage from alpha \n   Received Message Type: %d, Content: %s\n",
@@ -630,7 +644,7 @@ void GetAlphaRXTask(void *argument)
 		osDelay(1);
 	  }
   /* USER CODE END GetAlphaRXTask */
-	}
+}
 
 /* USER CODE BEGIN Header_GetBetaRXTask */
 /**
@@ -652,6 +666,7 @@ void GetBetaRXTask(void *argument)
 		  // Process the received message
 		  printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
 				 receivedElement.theType, receivedElement.theBuffer);
+		  if (receivedElement.theType == OK_MSG) {osSemaphoreRelease(got_messageHandle);}
 		  }
 		osDelay(1);
 	  }
