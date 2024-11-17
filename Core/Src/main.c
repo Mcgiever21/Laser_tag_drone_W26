@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "cmsis_os.h"
+#include "queue.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -520,7 +521,8 @@ PUTCHAR_PROTOTYPE
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	{
-#define TERMINATION_CHAR '\n'
+	BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+#define TERMINATION_CHAR '\r'
     if (huart == alphaUART)
     	{
         // Store the received byte in the buffer
@@ -529,13 +531,13 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			printf("Got an alpha message\r\n");
 			printf("\n");
             element = processReceivedData(alphaRX_Buffer);
-            if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
+            if (xQueueSendFromISR(alpha_receiveMessageQueueHandle, &element, &xHigherPriorityTaskWoken) != pdPASS)  {
                 printf("Failed to send alpha serial message to queue!\n"); }
 			alphaRX_Index = 0;
 			}
     	else
 			{
-			HAL_UART_Transmit(&huart2, &alphabyteReceived, 1, HAL_MAX_DELAY);
+			// HAL_UART_Transmit(&huart2, &alphabyteReceived, 1, HAL_MAX_DELAY);
 			alphaRX_Buffer[alphaRX_Index++] = alphabyteReceived;
 			HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
 			}
@@ -583,6 +585,10 @@ void StartDefaultTask(void *argument)
   /* Infinite loop */
 	printf("\033\143");
 
+	char from_alpha_message[] = "Hello from alpha";
+//    size_t alphaLength = strlen(from_alpha_message);
+
+
 // 	HAL_UART_Transmit(&huart2, xmitmsg_ptr, 23, HAL_MAX_DELAY);
 
 	MessageQueueElement sample;
@@ -602,14 +608,24 @@ void StartDefaultTask(void *argument)
 
 // setup the network and the address for both:
 // Alpha
+	// osSemaphoreRelease(got_messageHandle);
 
+	HAL_UART_Receive_IT(&huart1, &betabyteReceived, 1); //start receiving messages before a command
 	LoRa_SetNetworkID(alphaUART, NETWORK_ID);
-	LoRa_SetNetworkID(betaUART, NETWORK_ID);
 	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
+
+	while(1);
+
+	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
+	LoRa_SetNetworkID(betaUART, NETWORK_ID);
 	LoRa_SetAddress(betaUART, BETA_ADDRESS);
 
-HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
-LoRa_SendCommand(betaUART,"AT");
+	HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
+	LoRa_SendMessage(alphaUART, betaAddress, from_alpha_message);
+
+
+// HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
+// LoRa_SendCommand(betaUART,"AT");
 
   for(;;)
   {
@@ -637,6 +653,7 @@ void GetAlphaRXTask(void *argument)
 		  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
 
 			  {
+			  // osSemaphoreRelease(got_messageHandle);
 			  // Process the received message
 			  printf("\n\rMessage from alpha \n   Received Message Type: %d, Content: %s\n",
 				 receivedElement.theType, receivedElement.theBuffer);
@@ -666,7 +683,7 @@ void GetBetaRXTask(void *argument)
 		  // Process the received message
 		  printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
 				 receivedElement.theType, receivedElement.theBuffer);
-		  if (receivedElement.theType == OK_MSG) {osSemaphoreRelease(got_messageHandle);}
+		  // if (receivedElement.theType == OK_MSG) {osSemaphoreRelease(got_messageHandle);}
 		  }
 		osDelay(1);
 	  }

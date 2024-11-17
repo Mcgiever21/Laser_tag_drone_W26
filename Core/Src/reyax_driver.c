@@ -61,18 +61,25 @@ void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
 {
 	////////////////////////////////////////////
     char buffer[50];
-    uint8_t *byte_in_add;
+   // uint8_t *byte_in_add;
     snprintf(buffer, sizeof(buffer), "%s\r\n", cmd);
     // Turn on the receive interrupt everyt time a message gets sent
     // so the OK can get back
-    byte_in_add = (uartHandle == alphaUART)? &alphabyteReceived:&betabyteReceived;
-    HAL_UART_Receive_IT(uartHandle, byte_in_add , 1); //start receiving messages before a command
+    // Take the semaphore.  When there's a full message, it will be released
+    // osSemaphoreAcquire(got_messageHandle, osWaitForever);
+    HAL_UART_Receive_IT(uartHandle, &alphabyteReceived, 1);
     HAL_UART_Transmit(uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
+    // osSemaphoreAcquire(got_messageHandle, osWaitForever);
+	//if (receivedElement.theType == OK_MSG) {
+		// osSemaphoreRelease(got_messageHandle);
+    HAL_Delay(200);
+	printf("Waited 200ms \r\n");
+
     // Wait for the OK
-    if (osSemaphoreAcquire(got_messageHandle, osWaitForever) == osOK)
-    	return;
-    else
-    	printf("No OK back from command\n");
+
+//    	return;
+//    else
+//    	printf("No OK back from command\n");
 
 	}
 
