@@ -504,8 +504,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         // Store the received byte in the buffer
     	if  (alphabyteReceived == TERMINATION_CHAR)
 			{ // Don't store it, just put it all on the queue
-			printf("Got an alpha message\r\n");
-			printf("\n");
             alpha_element = processReceivedData(alphaRX_Buffer);
 			alphaRX_Index = 0;
 			}
@@ -520,9 +518,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
     	{
         // Store the received byte in the buffer
     	if  (betabyteReceived == TERMINATION_CHAR)
-			{ // Don't store it, just put it all on the queue
-			printf("Got an betaUART message\r\n");
-			printf("\n");
+			{
             beta_element = processReceivedData(betaRX_Buffer);
 			betaRX_Index = 0;
 			}
@@ -531,6 +527,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			HAL_UART_Transmit(&huart2, &betabyteReceived, 1, HAL_MAX_DELAY);
 			betaRX_Buffer[betaRX_Index++] = betabyteReceived;
 			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
+			betaRX_Index = 0;
 			}
         }
 
@@ -555,22 +552,22 @@ void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN 5 */
   /* Infinite loop */
-	printf("\033\143");
+	printf("\033\143"); //Clear the terminal
 
 	char from_alpha_message[] = "Hello from alpha";
-//    size_t alphaLength = strlen(from_alpha_message);
+	char from_beta_message[] = " Greetings from beta";
 
+	MessageElement sample_from_alpha,sample_from_beta;
 
-// 	HAL_UART_Transmit(&huart2, xmitmsg_ptr, 23, HAL_MAX_DELAY);
+	sample_from_alpha.theType = OK_MSG;
+	sample_from_beta.theType = OK_MSG;
+	strncpy(sample_from_alpha.theBuffer, "Hello Alpha Sample Message", MAX_MESSAGE_LENGTH - 1);
+	strncpy(sample_from_beta.theBuffer, "Greetings from beta", MAX_MESSAGE_LENGTH - 1);
 
-	MessageElement sample;
-	sample.theType = OK_MSG;
-	strncpy(sample.theBuffer, "Hello Alpha Sample Message", MAX_MESSAGE_LENGTH - 1);
+    printf("Welcome to the REYAX Demo\n\r");
 
-  // printf("Welcome to the REYAX Demo\n\r");
-	// strncpy(sample.theBuffer, "Hello Beta Sample Message", MAX_MESSAGE_LENGTH - 1);
-
-	sample.theType = ADDRESS_MSG;
+	sample_from_alpha.theType = ADDRESS_MSG;
+	sample_from_beta.theType = ADDRESS_MSG;
 
 
 // HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
@@ -583,15 +580,13 @@ void StartDefaultTask(void *argument)
 	LoRa_SetNetworkID(beta, NETWORK_ID);
 	LoRa_SetAddress(beta, BETA_ADDRESS);
 
-	while(1);
-
-	LoRa_SetAddress(alpha, ALPHA_ADDRESS);
-	LoRa_SetNetworkID(beta, NETWORK_ID);
-	LoRa_SetAddress(beta, BETA_ADDRESS);
 
 	HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
 	LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+	HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
+	LoRa_SendMessage(beta, alphaAddress, from_beta_message);
 
+	while(1);
 
 // HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
 // LoRa_SendCommand(betaUART,"AT");
@@ -619,11 +614,13 @@ void GetAlphaRXTask(void *argument)
   for(;;)
 	  {
 
-	if (osSemaphoreAcquire(got_alpha_messageHandle, osWaitForever) == osOK) {
-	    printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
-			  // Process the received message
+	if (osSemaphoreAcquire(got_alpha_messageHandle, osWaitForever) != osOK) { printf("Couldnt get semaphore: %s\n", pcTaskGetName(NULL));}
+			  // Process a message from the STM
+			/*
 			  printf("\n\rMessage from alpha \n   Received Message Type: %d, Content: %s\n",
 			 alpha_element.theType, alpha_element.theBuffer);
+			 */
+
 		 osSemaphoreRelease(got_alpha_messageHandle);
 		while (osSemaphoreGetCount(got_alpha_messageHandle) == 0) {osDelay(10);}
 		osDelay(1);
@@ -646,9 +643,10 @@ void GetBetaRXTask(void *argument)
 	  {
 	  // Wait for a message to be available
 	osSemaphoreAcquire(got_beta_messageHandle,osWaitForever);  // Wait till theres a message
-	  // Process the received message
-	printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
+	  // Process a message from the STM
+	/* printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
 		 beta_element.theType, beta_element.theBuffer);
+		 */
 	osSemaphoreRelease(got_beta_messageHandle);
 		     // Semaphore is taken
 	while (osSemaphoreGetCount(got_beta_messageHandle) == 0) {osDelay(10);}
