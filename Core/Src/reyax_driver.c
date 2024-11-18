@@ -33,8 +33,6 @@ messageType parseMessageType(const char *response) {
     }
 }
 
-
-
 void sliceString(const char *data, char *result, int start, int length) {
     // Copy the specified substring to result
     strncpy(result, data + start, length);
@@ -58,8 +56,30 @@ void LoRa_Init(UART_HandleTypeDef uartHandle)
 
 	////////////////////////////////////////////
 	// Function to send AT command and data
-void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
+// void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
+void LoRa_SendCommand(reyax_connection port, const char *cmd)
 {
+
+
+UART_HandleTypeDef *the_uart;
+osSemaphoreId_t the_semaphore;
+uint8_t *the_byte;
+
+	switch (port) {
+	        case alpha:
+	            the_uart = alphaUART;
+	            the_semaphore = got_alpha_messageHandle;
+	            the_byte = &alphabyteReceived;
+	            break;
+	        case beta:
+	            the_uart = betaUART;
+	            the_semaphore = got_beta_messageHandle;
+	            the_byte = &betabyteReceived;
+	            break;
+	        default:
+	            printf("Unknown connection\n");
+	    }
+
 	////////////////////////////////////////////
     char buffer[50];
    // uint8_t *byte_in_add;
@@ -67,13 +87,13 @@ void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
     // Turn on the receive interrupt every time a message gets sent
     // so the OK can get back
     // Take the semaphore.  When there's a full message, it will be released
-    USART_ClearInterruptAndBuffer(alphaUART);
+    USART_ClearInterruptAndBuffer(the_uart);
 	// Take it when I'm waiting for a message
-	 osSemaphoreRelease(got_alpha_messageHandle);
-	if (osSemaphoreAcquire(got_alpha_messageHandle, osWaitForever) == osOK) {
+	 osSemaphoreRelease(the_semaphore);
+	if (osSemaphoreAcquire(the_semaphore, osWaitForever) == osOK) {
 	    printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
-    HAL_UART_Receive_IT(uartHandle, &alphabyteReceived, 1);
-    HAL_UART_Transmit(uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
+    HAL_UART_Receive_IT(the_uart, the_byte, 1);
+    HAL_UART_Transmit(the_uart, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
 
     osDelay(200);
     //HAL_Delay(200);
@@ -84,7 +104,7 @@ void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
 
 	////////////////////////////////////////////
 	// Function to receive data
-void LoRa_ReceiveResponse(UART_HandleTypeDef *uartHandle,  char *responseBuffer, uint16_t maxLength)
+void LoRa_ReceiveResponse(reyax_connection port,  char *responseBuffer, uint16_t maxLength)
 {
 	////////////////////////////////////////////
     // HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1);
@@ -92,35 +112,35 @@ void LoRa_ReceiveResponse(UART_HandleTypeDef *uartHandle,  char *responseBuffer,
 
 
 	////////////////////////////////////////////
-void LoRa_SetAddress(UART_HandleTypeDef *uartHandle,uint8_t address)
+void LoRa_SetAddress(reyax_connection port,uint8_t address)
 {
 	////////////////////////////////////////////
     char command[20];
     snprintf(command, sizeof(command), "AT+ADDRESS=%d", address);
-    LoRa_SendCommand(uartHandle,command);
+    LoRa_SendCommand(port,command);
 	}
 
 	////////////////////////////////////////////
-void LoRa_SetNetworkID(UART_HandleTypeDef *uartHandle,uint8_t networkID)
+void LoRa_SetNetworkID(reyax_connection port,uint8_t networkID)
 {
 	////////////////////////////////////////////
     char command[20];
     snprintf(command, sizeof(command), "AT+NETWORKID=%d", networkID);
-    LoRa_SendCommand(uartHandle,command);
+    LoRa_SendCommand(port,command);
 	}
 
 	////////////////////////////////////////////
-void LoRa_SendMessage(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const char *message)
+void LoRa_SendMessage(reyax_connection port,uint8_t targetAddress, const char *message)
 	{
 	////////////////////////////////////////////
     char command[50];
     snprintf(command, sizeof(command), "AT+SEND=%d,%d,%s", targetAddress, strlen(message), message);
-    LoRa_SendCommand(uartHandle,command);
+    LoRa_SendCommand(port,command);
 	}
 
 
 
-void LoRa_SendBuffer(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize)
+void LoRa_SendBuffer(reyax_connection port,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize)
 	{
 	// Pass in a buffer pointer and send it.
     char command[50 + bufferSize * 2]; // Allowing space for hex data encoding
@@ -135,14 +155,14 @@ void LoRa_SendBuffer(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const
     snprintf(command, sizeof(command), "AT+SEND=%d,%zu,%s", targetAddress, bufferSize, hexData);
 
     // Send the command
-    LoRa_SendCommand(uartHandle,command);
+    LoRa_SendCommand(port,command);
 }
 
 
-bool LoRa_ReceiveMessage(UART_HandleTypeDef *uartHandle,char *messageBuffer, uint16_t bufferLength)
+bool LoRa_ReceiveMessage(reyax_connection port,char *messageBuffer, uint16_t bufferLength)
 	{
     char response[100];
-    LoRa_ReceiveResponse(uartHandle,response, sizeof(response));
+    LoRa_ReceiveResponse(port,response, sizeof(response));
 
     // Check if response is a received message, e.g., "+RCV"
     if (strstr(response, "+RCV")) {

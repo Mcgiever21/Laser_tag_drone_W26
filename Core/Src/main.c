@@ -578,17 +578,19 @@ void StartDefaultTask(void *argument)
 
 // setup the network and the address for both:
 // Alpha
-	LoRa_SetNetworkID(alphaUART, NETWORK_ID);
-	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
+	LoRa_SetNetworkID(alpha, NETWORK_ID);
+	LoRa_SetAddress(alpha, ALPHA_ADDRESS);
+	LoRa_SetNetworkID(beta, NETWORK_ID);
+	LoRa_SetAddress(beta, BETA_ADDRESS);
 
 	while(1);
 
-	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
-	LoRa_SetNetworkID(betaUART, NETWORK_ID);
-	LoRa_SetAddress(betaUART, BETA_ADDRESS);
+	LoRa_SetAddress(alpha, ALPHA_ADDRESS);
+	LoRa_SetNetworkID(beta, NETWORK_ID);
+	LoRa_SetAddress(beta, BETA_ADDRESS);
 
 	HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
-	LoRa_SendMessage(alphaUART, betaAddress, from_alpha_message);
+	LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 
 
 // HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
