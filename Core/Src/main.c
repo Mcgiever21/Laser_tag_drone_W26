@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "cmsis_os.h"
-#include "queue.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -57,12 +56,11 @@ uint8_t alphabyteReceived = 0; // Store the last received byte
 uint8_t betabyteReceived = 0; // Store the last received byte
 
 uint8_t recvd_data; // byte in from USART
-MessageQueueElement element;
+MessageElement alpha_element,beta_element;
 
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
-typedef StaticQueue_t osStaticMessageQDef_t;
 /* USER CODE BEGIN PTD */
 
 /* USER CODE END PTD */
@@ -86,49 +84,32 @@ UART_HandleTypeDef huart3;
 osThreadId_t defaultTaskHandle;
 const osThreadAttr_t defaultTask_attributes = {
   .name = "defaultTask",
-  .stack_size = 128 * 4,
+  .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* Definitions for AlphaRXTask */
 osThreadId_t AlphaRXTaskHandle;
 const osThreadAttr_t AlphaRXTask_attributes = {
   .name = "AlphaRXTask",
-  .stack_size = 128 * 4,
+  .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityLow,
 };
 /* Definitions for BetaRXTask */
 osThreadId_t BetaRXTaskHandle;
 const osThreadAttr_t BetaRXTask_attributes = {
   .name = "BetaRXTask",
-  .stack_size = 128 * 4,
+  .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityLow,
 };
-/* Definitions for alpha_receiveMessageQueue */
-osMessageQueueId_t alpha_receiveMessageQueueHandle;
-uint8_t alphareceiveMessageQueueBuffer[ 3 * sizeof( MessageQueueElement ) ];
-osStaticMessageQDef_t alphareceiveMessageQueueControlBlock;
-const osMessageQueueAttr_t alpha_receiveMessageQueue_attributes = {
-  .name = "alpha_receiveMessageQueue",
-  .cb_mem = &alphareceiveMessageQueueControlBlock,
-  .cb_size = sizeof(alphareceiveMessageQueueControlBlock),
-  .mq_mem = &alphareceiveMessageQueueBuffer,
-  .mq_size = sizeof(alphareceiveMessageQueueBuffer)
+/* Definitions for got_alpha_message */
+osSemaphoreId_t got_alpha_messageHandle;
+const osSemaphoreAttr_t got_alpha_message_attributes = {
+  .name = "got_alpha_message"
 };
-/* Definitions for beta_receiveMessageQueue */
-osMessageQueueId_t beta_receiveMessageQueueHandle;
-uint8_t beta_receiveMessageQueueBuffer[ 3 * sizeof( MessageQueueElement ) ];
-osStaticMessageQDef_t beta_receiveMessageQueueControlBlock;
-const osMessageQueueAttr_t beta_receiveMessageQueue_attributes = {
-  .name = "beta_receiveMessageQueue",
-  .cb_mem = &beta_receiveMessageQueueControlBlock,
-  .cb_size = sizeof(beta_receiveMessageQueueControlBlock),
-  .mq_mem = &beta_receiveMessageQueueBuffer,
-  .mq_size = sizeof(beta_receiveMessageQueueBuffer)
-};
-/* Definitions for got_message */
-osSemaphoreId_t got_messageHandle;
-const osSemaphoreAttr_t got_message_attributes = {
-  .name = "got_message"
+/* Definitions for got_beta_message */
+osSemaphoreId_t got_beta_messageHandle;
+const osSemaphoreAttr_t got_beta_message_attributes = {
+  .name = "got_beta_message"
 };
 /* USER CODE BEGIN PV */
 
@@ -246,8 +227,11 @@ int main(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* Create the semaphores(s) */
-  /* creation of got_message */
-  got_messageHandle = osSemaphoreNew(1, 1, &got_message_attributes);
+  /* creation of got_alpha_message */
+  got_alpha_messageHandle = osSemaphoreNew(1, 0, &got_alpha_message_attributes);
+
+  /* creation of got_beta_message */
+  got_beta_messageHandle = osSemaphoreNew(1, 0, &got_beta_message_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -256,13 +240,6 @@ int main(void)
   /* USER CODE BEGIN RTOS_TIMERS */
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
-
-  /* Create the queue(s) */
-  /* creation of alpha_receiveMessageQueue */
-  alpha_receiveMessageQueueHandle = osMessageQueueNew (3, sizeof(MessageQueueElement), &alpha_receiveMessageQueue_attributes);
-
-  /* creation of beta_receiveMessageQueue */
-  beta_receiveMessageQueueHandle = osMessageQueueNew (3, sizeof(MessageQueueElement), &beta_receiveMessageQueue_attributes);
 
   /* USER CODE BEGIN RTOS_QUEUES */
   /* For a normal example, wouldn't need both alpha and beta queues.  Each side is going to
@@ -521,7 +498,6 @@ PUTCHAR_PROTOTYPE
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	{
-	BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 #define TERMINATION_CHAR '\r'
     if (huart == alphaUART)
     	{
@@ -530,9 +506,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			{ // Don't store it, just put it all on the queue
 			printf("Got an alpha message\r\n");
 			printf("\n");
-            element = processReceivedData(alphaRX_Buffer);
-            if (xQueueSendFromISR(alpha_receiveMessageQueueHandle, &element, &xHigherPriorityTaskWoken) != pdPASS)  {
-                printf("Failed to send alpha serial message to queue!\n"); }
+            alpha_element = processReceivedData(alphaRX_Buffer);
 			alphaRX_Index = 0;
 			}
     	else
@@ -549,9 +523,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			{ // Don't store it, just put it all on the queue
 			printf("Got an betaUART message\r\n");
 			printf("\n");
-            element = processReceivedData(betaRX_Buffer);
-            if (osMessageQueuePut(beta_receiveMessageQueueHandle, &element, 0, osWaitForever) != osOK) {
-                printf("Failed to send beta serial message to queue!\n"); }
+            beta_element = processReceivedData(betaRX_Buffer);
 			betaRX_Index = 0;
 			}
     	else
@@ -591,16 +563,14 @@ void StartDefaultTask(void *argument)
 
 // 	HAL_UART_Transmit(&huart2, xmitmsg_ptr, 23, HAL_MAX_DELAY);
 
-	MessageQueueElement sample;
+	MessageElement sample;
 	sample.theType = OK_MSG;
 	strncpy(sample.theBuffer, "Hello Alpha Sample Message", MAX_MESSAGE_LENGTH - 1);
 
   // printf("Welcome to the REYAX Demo\n\r");
-  // if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample alpha\n\r"); }
 	// strncpy(sample.theBuffer, "Hello Beta Sample Message", MAX_MESSAGE_LENGTH - 1);
 
 	sample.theType = ADDRESS_MSG;
-  // if (osMessageQueuePut(alpha_receiveMessageQueueHandle, &sample, 0, osWaitForever) != osOK) { printf("failed the sample beta\n\r"); }
 
 
 // HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
@@ -608,9 +578,6 @@ void StartDefaultTask(void *argument)
 
 // setup the network and the address for both:
 // Alpha
-	// osSemaphoreRelease(got_messageHandle);
-
-	HAL_UART_Receive_IT(&huart1, &betabyteReceived, 1); //start receiving messages before a command
 	LoRa_SetNetworkID(alphaUART, NETWORK_ID);
 	LoRa_SetAddress(alphaUART, ALPHA_ADDRESS);
 
@@ -645,19 +612,18 @@ void GetAlphaRXTask(void *argument)
 {
   /* USER CODE BEGIN GetAlphaRXTask */
 
-  MessageQueueElement receivedElement; // Place to store the data coming back
 
   /* Infinite loop */
   for(;;)
 	  {
-		  if (osMessageQueueGet(alpha_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
 
-			  {
-			  // osSemaphoreRelease(got_messageHandle);
+	if (osSemaphoreAcquire(got_alpha_messageHandle, osWaitForever) == osOK) {
+	    printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
 			  // Process the received message
 			  printf("\n\rMessage from alpha \n   Received Message Type: %d, Content: %s\n",
-				 receivedElement.theType, receivedElement.theBuffer);
-			  }
+			 alpha_element.theType, alpha_element.theBuffer);
+		 osSemaphoreRelease(got_alpha_messageHandle);
+		while (osSemaphoreGetCount(got_alpha_messageHandle) == 0) {osDelay(10);}
 		osDelay(1);
 	  }
   /* USER CODE END GetAlphaRXTask */
@@ -673,19 +639,18 @@ void GetAlphaRXTask(void *argument)
 void GetBetaRXTask(void *argument)
 {
   /* USER CODE BEGIN GetBetaRXTask */
-   MessageQueueElement receivedElement; // Place to store the data coming back
   /* Infinite loop */
   for(;;)
 	  {
-	  // Wait for a message to be available in the queue
-	  if (osMessageQueueGet(beta_receiveMessageQueueHandle, &receivedElement, NULL, osWaitForever) == osOK)
-		  {
-		  // Process the received message
-		  printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
-				 receivedElement.theType, receivedElement.theBuffer);
-		  // if (receivedElement.theType == OK_MSG) {osSemaphoreRelease(got_messageHandle);}
-		  }
-		osDelay(1);
+	  // Wait for a message to be available
+	osSemaphoreAcquire(got_beta_messageHandle,osWaitForever);  // Wait till theres a message
+	  // Process the received message
+	printf("Message from beta \n   Received Message Type: %d, Content: %s\n",
+		 beta_element.theType, beta_element.theBuffer);
+	osSemaphoreRelease(got_beta_messageHandle);
+		     // Semaphore is taken
+	while (osSemaphoreGetCount(got_beta_messageHandle) == 0) {osDelay(10);}
+	osDelay(1);
 	  }
   /* USER CODE END GetBetaRXTask */
 }

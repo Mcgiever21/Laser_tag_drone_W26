@@ -12,7 +12,8 @@
 #include <stdbool.h>
 #include "reyax_driver.h"
 #include "cmsis_os.h"
-extern osSemaphoreId_t got_messageHandle;
+extern osSemaphoreId_t got_alpha_messageHandle;
+extern osSemaphoreId_t got_beta_messageHandle;
 extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
@@ -63,24 +64,22 @@ void LoRa_SendCommand(UART_HandleTypeDef *uartHandle, const char *cmd)
     char buffer[50];
    // uint8_t *byte_in_add;
     snprintf(buffer, sizeof(buffer), "%s\r\n", cmd);
-    // Turn on the receive interrupt everyt time a message gets sent
+    // Turn on the receive interrupt every time a message gets sent
     // so the OK can get back
     // Take the semaphore.  When there's a full message, it will be released
-    // osSemaphoreAcquire(got_messageHandle, osWaitForever);
+    USART_ClearInterruptAndBuffer(alphaUART);
+	// Take it when I'm waiting for a message
+	 osSemaphoreRelease(got_alpha_messageHandle);
+	if (osSemaphoreAcquire(got_alpha_messageHandle, osWaitForever) == osOK) {
+	    printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
     HAL_UART_Receive_IT(uartHandle, &alphabyteReceived, 1);
     HAL_UART_Transmit(uartHandle, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
-    // osSemaphoreAcquire(got_messageHandle, osWaitForever);
-	//if (receivedElement.theType == OK_MSG) {
-		// osSemaphoreRelease(got_messageHandle);
-    HAL_Delay(200);
+
+    osDelay(200);
+    //HAL_Delay(200);
 	printf("Waited 200ms \r\n");
 
     // Wait for the OK
-
-//    	return;
-//    else
-//    	printf("No OK back from command\n");
-
 	}
 
 	////////////////////////////////////////////
@@ -169,7 +168,7 @@ void setBuffer(char *buffer, size_t bufferSize, const char *input) {
     buffer[inputLength] = '\0';
 }
 
-MessageQueueElement processReceivedData(const char *data) {
+MessageElement processReceivedData(const char *data) {
 
 		/* Look at the buffer, known to have been terminated by the \n\r, and get
 		 * message type and actual message and return a queue element
@@ -181,28 +180,27 @@ MessageQueueElement processReceivedData(const char *data) {
         int rssi = 0;
         int snr = 0;
         messageType theMessageType;
-		MessageQueueElement    theQueueElement;
+		MessageElement    theElement;
 
     // Check for AT commands first
     if (strncmp(data, "+OK", 3) == 0) {
         printf("AT Command Response: OK\n");
         theMessageType = OK_MSG;
-        strncpy(theQueueElement.theBuffer,data+4,MAX_MESSAGE_LENGTH);
-    // strncpy(theQueueElement.theBuffer, message, MAX_MESSAGE_LENGTH - 1);
+        strncpy(theElement.theBuffer,data+4,MAX_MESSAGE_LENGTH);
 
     } else if (strncmp(data, "+ERROR", 6) == 0) {
         printf("AT Command Response: ERROR\n");
         theMessageType = ERROR_MSG;
-        strncpy(theQueueElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
+        strncpy(theElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
 
     } else if (strncmp(data, "+RESET", 6) == 0) {
         printf("AT Command Response: RESET\n");
         theMessageType = RESET_MSG;
-        strncpy(theQueueElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
+        strncpy(theElement.theBuffer,data+7,MAX_MESSAGE_LENGTH);
 
     } else if (strncmp(data, "+RCV=", 5) == 0) {
         theMessageType = RCV_MSG;
-        strncpy(theQueueElement.theBuffer,data+6,MAX_MESSAGE_LENGTH);
+        strncpy(theElement.theBuffer,data+6,MAX_MESSAGE_LENGTH);
 
         // Parse the LoRa message
         if (sscanf(data, "+RCV=%d,%d,%[^,],%d,%d", &senderAddress, &messageLength, message, &rssi, &snr) == 5) {
@@ -221,8 +219,55 @@ MessageQueueElement processReceivedData(const char *data) {
         // Handle unknown responses or commands
         printf("Unknown data received: %s\n", data);
     }
-    theQueueElement.theType    = theMessageType;
-    return theQueueElement;
+    theElement.theType    = theMessageType;
+	osSemaphoreRelease(got_alpha_messageHandle);
+    return theElement;
+}
+
+
+
+/**
+ * @brief Clears USART interrupt flags and flushes the receive buffer.
+ * @param huart: Pointer to a UART_HandleTypeDef structure that contains
+ *               the configuration information for the specified UART module.
+ */
+void USART_ClearInterruptAndBuffer(UART_HandleTypeDef *huart) {
+    if (huart == NULL || huart->Instance == NULL) {
+        return; // Protect against null pointers
+    }
+
+    USART_TypeDef *USARTx = huart->Instance;
+
+    // Clear Overrun Error (ORE) flag if set
+    if (__HAL_UART_GET_FLAG(huart, UART_FLAG_ORE)) {
+        __HAL_UART_CLEAR_OREFLAG(huart);
+    }
+
+    // Clear Framing Error (FE) flag if set
+    if (__HAL_UART_GET_FLAG(huart, UART_FLAG_FE)) {
+        __HAL_UART_CLEAR_FEFLAG(huart);
+    }
+
+    // Clear Noise Error (NE) flag if set
+    if (__HAL_UART_GET_FLAG(huart, UART_FLAG_NE)) {
+        __HAL_UART_CLEAR_NEFLAG(huart);
+    }
+
+    // Clear Parity Error (PE) flag if set
+    if (__HAL_UART_GET_FLAG(huart, UART_FLAG_PE)) {
+        __HAL_UART_CLEAR_PEFLAG(huart);
+    }
+
+    // Clear Transmit Complete (TC) flag if set
+    if (__HAL_UART_GET_FLAG(huart, UART_FLAG_TC)) {
+        __HAL_UART_CLEAR_FLAG(huart, UART_FLAG_TC);
+    }
+
+    // Clear Receive Buffer (flush data register)
+    while (__HAL_UART_GET_FLAG(huart, UART_FLAG_RXNE)) {
+        volatile uint8_t temp = (uint8_t)(USARTx->RDR); // Read and discard
+        (void)temp; // Suppress unused variable warning
+    }
 }
 
 

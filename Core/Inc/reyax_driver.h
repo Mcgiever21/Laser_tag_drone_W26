@@ -41,7 +41,7 @@ typedef enum {
 typedef struct {
     messageType theType;                // The message type
     char theBuffer[MAX_MESSAGE_LENGTH];              //  pointer to the message buffer
-} MessageQueueElement;
+} MessageElement;
 
 
 //  Prototype declaration
@@ -55,7 +55,9 @@ void LoRa_SetNetworkID(UART_HandleTypeDef *uartHandle,uint8_t networkID);
 void LoRa_SendMessage(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const char *message);
 void LoRa_SendBuffer(UART_HandleTypeDef *uartHandle,uint8_t targetAddress, const uint8_t *dataBuffer, size_t bufferSize);
 void setBuffer(char *buffer, size_t bufferSize, const char *input);
-MessageQueueElement processReceivedData(const char *data);
+MessageElement processReceivedData(const char *data);
+void USART_ClearInterruptAndBuffer(UART_HandleTypeDef *huart);
+
 
 
 #endif /* INC_REYAX_DRIVER_C_ */
