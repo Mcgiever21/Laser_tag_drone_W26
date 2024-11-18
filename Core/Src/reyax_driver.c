@@ -90,8 +90,7 @@ uint8_t *the_byte;
     USART_ClearInterruptAndBuffer(the_uart);
 	// Take it when I'm waiting for a message
 	 osSemaphoreRelease(the_semaphore);
-	if (osSemaphoreAcquire(the_semaphore, osWaitForever) == osOK) {
-	    printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
+	// if (osSemaphoreAcquire(the_semaphore, osWaitForever) == osOK) { printf("Semaphore taken by task: %s\n", pcTaskGetName(NULL));}
     HAL_UART_Receive_IT(the_uart, the_byte, 1);
     HAL_UART_Transmit(the_uart, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
 

@@ -581,9 +581,9 @@ void StartDefaultTask(void *argument)
 	LoRa_SetAddress(beta, BETA_ADDRESS);
 
 
-	HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
+	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
 	LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
-	HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
+	HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1); //start receiving messages before a command
 	LoRa_SendMessage(beta, alphaAddress, from_beta_message);
 
 	while(1);
