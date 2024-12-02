@@ -17,7 +17,7 @@
   */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
-#include "main.h" 
+#include "main.h"
 #include "cmsis_os.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -56,6 +56,7 @@ uint8_t alphabyteReceived = 0; // Store the last received byte
 uint8_t betabyteReceived = 0; // Store the last received byte
 
 uint8_t recvd_data; // byte in from USART
+volatile uint8_t betaDataReadyFlag = 0; // Global flag to signal data received
 MessageElement alpha_element,beta_element;
 
 /* USER CODE END Includes */
@@ -101,6 +102,20 @@ const osThreadAttr_t BetaRXTask_attributes = {
   .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityLow,
 };
+/* Definitions for toggleLED */
+osThreadId_t toggleLEDHandle;
+const osThreadAttr_t toggleLED_attributes = {
+  .name = "toggleLED",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for toggleLED2task */
+osThreadId_t toggleLED2taskHandle;
+const osThreadAttr_t toggleLED2task_attributes = {
+  .name = "toggleLED2task",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
 /* Definitions for got_alpha_message */
 osSemaphoreId_t got_alpha_messageHandle;
 const osSemaphoreAttr_t got_alpha_message_attributes = {
@@ -110,6 +125,16 @@ const osSemaphoreAttr_t got_alpha_message_attributes = {
 osSemaphoreId_t got_beta_messageHandle;
 const osSemaphoreAttr_t got_beta_message_attributes = {
   .name = "got_beta_message"
+};
+/* Definitions for toggleLEDSem */
+osSemaphoreId_t toggleLEDSemHandle;
+const osSemaphoreAttr_t toggleLEDSem_attributes = {
+  .name = "toggleLEDSem"
+};
+/* Definitions for toggleLED2sem */
+osSemaphoreId_t toggleLED2semHandle;
+const osSemaphoreAttr_t toggleLED2sem_attributes = {
+  .name = "toggleLED2sem"
 };
 /* USER CODE BEGIN PV */
 
@@ -124,6 +149,8 @@ static void MX_USART3_UART_Init(void);
 void StartDefaultTask(void *argument);
 void GetAlphaRXTask(void *argument);
 void GetBetaRXTask(void *argument);
+void ToggleLED(void *argument);
+void toggleLED2(void *argument);
 
 /* USER CODE BEGIN PFP */
 
@@ -228,10 +255,16 @@ int main(void)
 
   /* Create the semaphores(s) */
   /* creation of got_alpha_message */
-  got_alpha_messageHandle = osSemaphoreNew(1, 0, &got_alpha_message_attributes);
+  got_alpha_messageHandle = osSemaphoreNew(1, 1, &got_alpha_message_attributes);
 
   /* creation of got_beta_message */
-  got_beta_messageHandle = osSemaphoreNew(1, 0, &got_beta_message_attributes);
+  got_beta_messageHandle = osSemaphoreNew(1, 1, &got_beta_message_attributes);
+
+  /* creation of toggleLEDSem */
+  toggleLEDSemHandle = osSemaphoreNew(1, 0, &toggleLEDSem_attributes);
+
+  /* creation of toggleLED2sem */
+  toggleLED2semHandle = osSemaphoreNew(1, 0, &toggleLED2sem_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -257,6 +290,12 @@ int main(void)
 
   /* creation of BetaRXTask */
   BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
+
+  /* creation of toggleLED */
+  toggleLEDHandle = osThreadNew(ToggleLED, NULL, &toggleLED_attributes);
+
+  /* creation of toggleLED2task */
+  toggleLED2taskHandle = osThreadNew(toggleLED2, NULL, &toggleLED2task_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* creation of AlphaRXTask */
@@ -460,11 +499,8 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : B1_Pin */
-  GPIO_InitStruct.Pin = B1_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, LED2_Pin|LED1_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : LD2_Pin */
   GPIO_InitStruct.Pin = LD2_Pin;
@@ -473,12 +509,38 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pins : LED2_Pin LED1_Pin */
+  GPIO_InitStruct.Pin = LED2_Pin|LED1_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : ToggleButton_Pin */
+  GPIO_InitStruct.Pin = ToggleButton_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(ToggleButton_GPIO_Port, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+	if (GPIO_Pin == ToggleButton_Pin){
+		char from_alpha_message[] = "TOGGLE LED";
+		MessageElement sample_from_alpha;
+		sample_from_alpha.theType = OK_MSG;
+		strncpy(sample_from_alpha.theBuffer, "TOGGLE LED", MAX_MESSAGE_LENGTH - 1);
+		HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+		LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+	}
+}
 /**
   * @brief  Retargets the C library printf function to the USART.
   * @param  None
@@ -498,7 +560,7 @@ PUTCHAR_PROTOTYPE
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	{
-#define TERMINATION_CHAR '\r'
+#define TERMINATION_CHAR '\n'
     if (huart == alphaUART)
     	{
         // Store the received byte in the buffer
@@ -509,25 +571,29 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			}
     	else
 			{
-			// HAL_UART_Transmit(&huart2, &alphabyteReceived, 1, HAL_MAX_DELAY);
-			alphaRX_Buffer[alphaRX_Index++] = alphabyteReceived;
+			//HAL_UART_Transmit(&huart2, &alphabyteReceived, 1, HAL_MAX_DELAY);
+			alphaRX_Buffer[alphaRX_Index++] = alphabyteReceived;	// this will add alpha bytes received onto the buffer, increasing the index number every time
 			HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1);
+			alphaRX_Buffer[alphaRX_Index] = 0;
 			}
         }
     if (huart == betaUART)
     	{
-        // Store the received byte in the buffer
     	if  (betabyteReceived == TERMINATION_CHAR)
 			{
             beta_element = processReceivedData(betaRX_Buffer);
 			betaRX_Index = 0;
+			betaDataReadyFlag = 1;
 			}
     	else
 			{
-			HAL_UART_Transmit(&huart2, &betabyteReceived, 1, HAL_MAX_DELAY);
+    		//HAL_UART_Transmit(&huart2, &betabyteReceived, 1, HAL_MAX_DELAY); /* do not use this. it messes up the transmission*/
+
+
 			betaRX_Buffer[betaRX_Index++] = betabyteReceived;
 			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
-			betaRX_Index = 0;
+			betaRX_Buffer[betaRX_Index] = 0;
+			//betaRX_Index = 0;
 			}
         }
 
@@ -554,14 +620,14 @@ void StartDefaultTask(void *argument)
   /* Infinite loop */
 	printf("\033\143"); //Clear the terminal
 
-	char from_alpha_message[] = "Hello from alpha";
+	char from_alpha_message[] = "TOGGLE LED";
 	char from_beta_message[] = " Greetings from beta";
 
 	MessageElement sample_from_alpha,sample_from_beta;
 
 	sample_from_alpha.theType = OK_MSG;
 	sample_from_beta.theType = OK_MSG;
-	strncpy(sample_from_alpha.theBuffer, "Hello Alpha Sample Message", MAX_MESSAGE_LENGTH - 1);
+	strncpy(sample_from_alpha.theBuffer, "TOGGLE LED", MAX_MESSAGE_LENGTH - 1);
 	strncpy(sample_from_beta.theBuffer, "Greetings from beta", MAX_MESSAGE_LENGTH - 1);
 
     printf("Welcome to the REYAX Demo\n\r");
@@ -580,21 +646,21 @@ void StartDefaultTask(void *argument)
 	LoRa_SetNetworkID(beta, NETWORK_ID);
 	LoRa_SetAddress(beta, BETA_ADDRESS);
 
-
 	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
 	LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 	HAL_UART_Receive_IT(alphaUART, &alphabyteReceived, 1); //start receiving messages before a command
+	osDelay(1500);	// added a delay in between the two send commands
 	LoRa_SendMessage(beta, alphaAddress, from_beta_message);
-
-	while(1);
+//	while(1);	// commented out
 
 // HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
 // LoRa_SendCommand(betaUART,"AT");
 
   for(;;)
   {
-    osDelay(1);
+	  osDelay(1);
   }
+
   /* USER CODE END 5 */
 }
 
@@ -623,7 +689,7 @@ void GetAlphaRXTask(void *argument)
 
 		 osSemaphoreRelease(got_alpha_messageHandle);
 		while (osSemaphoreGetCount(got_alpha_messageHandle) == 0) {osDelay(10);}
-		osDelay(1);
+//		osDelay(1);
 	  }
   /* USER CODE END GetAlphaRXTask */
 }
@@ -653,6 +719,45 @@ void GetBetaRXTask(void *argument)
 	osDelay(1);
 	  }
   /* USER CODE END GetBetaRXTask */
+}
+
+/* USER CODE BEGIN Header_ToggleLED */
+/**
+* @brief Function implementing the toggleLED thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_ToggleLED */
+void ToggleLED(void *argument)
+{
+  /* USER CODE BEGIN ToggleLED */
+
+
+    for (;;)
+    {
+         	osSemaphoreAcquire(toggleLEDSemHandle, osWaitForever);
+			HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin); // Toggle LED
+    }
+  /* USER CODE END ToggleLED */
+}
+
+/* USER CODE BEGIN Header_toggleLED2 */
+/**
+* @brief Function implementing the toggleLED2task thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_toggleLED2 */
+void toggleLED2(void *argument)
+{
+  /* USER CODE BEGIN toggleLED2 */
+  /* Infinite loop */
+  for(;;)
+  {
+	  osSemaphoreAcquire(toggleLED2semHandle, osWaitForever);
+	  HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin); // Toggle LED
+  }
+  /* USER CODE END toggleLED2 */
 }
 
 /**

@@ -14,6 +14,8 @@
 #include "cmsis_os.h"
 extern osSemaphoreId_t got_alpha_messageHandle;
 extern osSemaphoreId_t got_beta_messageHandle;
+extern osSemaphoreId_t toggleLEDSemHandle;
+extern osSemaphoreId_t toggleLED2semHandle;
 extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
@@ -95,7 +97,6 @@ uint8_t *the_byte;
     HAL_UART_Transmit(the_uart, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
 
     osDelay(200);
-    //HAL_Delay(200);
 	printf("Waited 200ms \r\n");
 
     // Wait for the OK
@@ -195,7 +196,7 @@ MessageElement processReceivedData(const char *data) {
 
         int senderAddress = 0;
         int messageLength = 0;
-        char message[100] = {0};  // Adjust size as needed
+        char message[100] = {0};  // Adjust size as needed	// this is a static array of 100 bytes
         int rssi = 0;
         int snr = 0;
         messageType theMessageType;
@@ -223,14 +224,18 @@ MessageElement processReceivedData(const char *data) {
 
         // Parse the LoRa message
         if (sscanf(data, "+RCV=%d,%d,%[^,],%d,%d", &senderAddress, &messageLength, message, &rssi, &snr) == 5) {
-            printf("LoRa Message Received:\n");
-            printf("  Sender Address: %d\n", senderAddress);
-            printf("  Message Length: %d\n", messageLength);
-            printf("  Message: %s\n", message);
-            printf("  RSSI: %d\n", rssi);
-            printf("  SNR: %d\n", snr);
+            printf("LoRa Message Received:\n\r");
+            printf("  Sender Address: %d\n\r", senderAddress);
+            printf("  Message Length: %d\n\r", messageLength);
+            printf("  Message: %s\n\r", message);
+            printf("  RSSI: %d\n\r", rssi);
+            printf("  SNR: %d\n\r", snr);
 
-            // Process the message as needed
+            if (!strcmp("TOGGLE LED", message)){
+            	osSemaphoreRelease(toggleLEDSemHandle);
+            	osSemaphoreRelease(toggleLED2semHandle);
+            }
+            // Process the message as needed sdf
         } else {
             printf("Invalid LoRa message format: %s\n", data);
         }
