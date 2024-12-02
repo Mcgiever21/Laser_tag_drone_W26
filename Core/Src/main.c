@@ -374,6 +374,13 @@ int main(void)
 			  x = x + 50;
 			  itoa(x, xInt, 10);
 			  strncat(xData, xInt, strlen(xInt));
+        osDelay(500);
+        char from_alpha_message[] = xData;
+        MessageElement sample_from_alpha;
+        sample_from_alpha.theType = OK_MSG;
+        strncpy(sample_from_alpha.theBuffer, xData, MAX_MESSAGE_LENGTH - 1);
+        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 		  }
 	  }
 	  if (value_adc[0]<=300)  // towards xplus
@@ -384,6 +391,13 @@ int main(void)
 			  x = x - 50;
 			  itoa(x, xInt, 10);
 			  strncat(xData, xInt, strlen(xInt));
+        osDelay(500);
+        char from_alpha_message[] = xData;
+        MessageElement sample_from_alpha;
+        sample_from_alpha.theType = OK_MSG;
+        strncpy(sample_from_alpha.theBuffer, xData, MAX_MESSAGE_LENGTH - 1);
+        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 		  }
 	  }
 
@@ -395,6 +409,13 @@ int main(void)
 			  y = y + 50;
 			  itoa(y, yInt, 10);
 			  strncat(yData, yInt, strlen(yInt));
+        osDelay(500);
+        char from_alpha_message[] = yData;
+        MessageElement sample_from_alpha;
+        sample_from_alpha.theType = OK_MSG;
+        strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
+        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 		  }
 	  }
 
@@ -406,6 +427,13 @@ int main(void)
 			  y = y - 50;
 			  itoa(y, yInt, 10);
 			  strncat(yData, yInt, strlen(yInt));
+        osDelay(500);
+        char from_alpha_message[] = yData;
+        MessageElement sample_from_alpha;
+        sample_from_alpha.theType = OK_MSG;
+        strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
+        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 		  }
 	  }
   }
