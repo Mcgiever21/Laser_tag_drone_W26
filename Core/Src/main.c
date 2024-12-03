@@ -517,6 +517,8 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
+
+/*****************Motor Controls***********************/
 	  if (value_adc[0]>=3700)  // towards xplus
 	  {
 		  if (x<=1200)
@@ -555,7 +557,10 @@ int main(void)
 			  SendMotorCommand(y, yInt, yData);
 		  }
 	  }
+/****************Motor Controls************************/
 
+
+/****************Lights(hit counter)*******************/
 	  if (hit == 1) { // Check if the interrupt has set the `hit` variable
 	 	          ir_counter++; // Increment the counter
 	 	          hit = 0; // Reset the hit flag
@@ -581,6 +586,9 @@ int main(void)
 	 	          Set_Brightness(45); // Adjust brightness
 	 	          WS2812_Send(); // Send updated LED data to the strip
 	 	      }
+/****************Lights(hit counter)*******************/
+
+
   }
   /* USER CODE END 3 */
 }
