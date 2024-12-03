@@ -161,8 +161,8 @@ const osSemaphoreAttr_t toggleLED2sem_attributes = {
 uint32_t value_adc [2];
 const int adcChannelCount = sizeof (value_adc) / sizeof (value_adc[0]);
 volatile int adcConversionComplete = 0;
-int x = 250;
-int y = 250;
+uint16_t x = 250;
+uint16_t y = 250;
 bool run = true;
 
 char xInt[] = "";
@@ -375,12 +375,11 @@ int main(void)
 			  itoa(x, xInt, 10);
 			  strncat(xData, xInt, strlen(xInt));
         osDelay(500);
-        char from_alpha_message[] = xData;
         MessageElement sample_from_alpha;
         sample_from_alpha.theType = OK_MSG;
         strncpy(sample_from_alpha.theBuffer, xData, MAX_MESSAGE_LENGTH - 1);
         HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+        LoRa_SendMessage(alpha, betaAddress, xData);
 		  }
 	  }
 	  if (value_adc[0]<=300)  // towards xplus
@@ -392,12 +391,11 @@ int main(void)
 			  itoa(x, xInt, 10);
 			  strncat(xData, xInt, strlen(xInt));
         osDelay(500);
-        char from_alpha_message[] = xData;
         MessageElement sample_from_alpha;
         sample_from_alpha.theType = OK_MSG;
         strncpy(sample_from_alpha.theBuffer, xData, MAX_MESSAGE_LENGTH - 1);
         HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+        LoRa_SendMessage(alpha, betaAddress, xData);
 		  }
 	  }
 
@@ -409,13 +407,12 @@ int main(void)
 			  y = y + 50;
 			  itoa(y, yInt, 10);
 			  strncat(yData, yInt, strlen(yInt));
-        osDelay(500);
-        char from_alpha_message[] = yData;
-        MessageElement sample_from_alpha;
-        sample_from_alpha.theType = OK_MSG;
-        strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
-        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+			osDelay(500);
+			MessageElement sample_from_alpha;
+			sample_from_alpha.theType = OK_MSG;
+			strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
+			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+			LoRa_SendMessage(alpha, betaAddress, yData);
 		  }
 	  }
 
@@ -427,13 +424,12 @@ int main(void)
 			  y = y - 50;
 			  itoa(y, yInt, 10);
 			  strncat(yData, yInt, strlen(yInt));
-        osDelay(500);
-        char from_alpha_message[] = yData;
-        MessageElement sample_from_alpha;
-        sample_from_alpha.theType = OK_MSG;
-        strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
-        HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-        LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+			osDelay(500);
+			MessageElement sample_from_alpha;
+			sample_from_alpha.theType = OK_MSG;
+			strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
+			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+			LoRa_SendMessage(alpha, betaAddress, yData);
 		  }
 	  }
   }
@@ -801,6 +797,19 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+//void SendMotorCommand(uint16_t axisVariable, char Int, char variableData[])
+//{
+//	itoa(y, yInt, 10);
+//	strncat(yData, yInt, strlen(yInt));
+//	osDelay(500);
+//	MessageElement sample_from_alpha;
+//	sample_from_alpha.theType = OK_MSG;
+//	strncpy(sample_from_alpha.theBuffer, yData, MAX_MESSAGE_LENGTH - 1);
+//	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+//	LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
+//}
+
+
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 	if (GPIO_Pin == ToggleButton_Pin){
 		char from_alpha_message[] = "TOGGLE LED";
