@@ -950,8 +950,12 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 		LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 	}
 
-//	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
-//			hit = 1;
+
+
+
+/*****************************laser sensor interupt for hit detection*******************************/
+	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
+			hit = 1;
 //
 //
 //	   } else {
@@ -959,6 +963,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 //		   hit = 0;
 //
 //	    }
+/*****************************laser sensor interupt for hit detection*******************************/
+
+
 
 
 }
