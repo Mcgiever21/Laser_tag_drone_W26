@@ -29,6 +29,10 @@
 #include <string.h>
 #include <stdbool.h>
 #include "reyax_driver.h"
+
+
+
+/*******************************Antenna communication******************************/
 #define BUFFER_SIZE 50
 
 /*  The network will be the same for these two devices
@@ -61,6 +65,24 @@ uint8_t betabyteReceived = 0; // Store the last received byte
 uint8_t recvd_data; // byte in from USART
 volatile uint8_t betaDataReadyFlag = 0; // Global flag to signal data received
 MessageElement alpha_element,beta_element;
+/*******************************Antenna communication******************************/
+
+
+/*******************************LED Globals***************************************/
+#define LED_MAX 144
+#define USE_BRIGHTNESS 1
+#define PI 3.14159265
+#define uint8_t LED_Data[LED_MAX][4] // number of LEDs on the strip
+#define uint8_t LED_Mod[LED_MAX][4] // for brightness
+#define uint16_t pwmData[24 * 144 + 50]
+#define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
+int datasentflag = 0;
+uint16_t effStep = 0;
+int hit = 0;
+int ir_counter = 0;
+/*******************************LED Globals***************************************/
+
+
 
 /* USER CODE END Includes */
 
@@ -175,149 +197,177 @@ void toggleLED2(void *argument);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-//#define LED_MAX 144
-//#define USE_BRIGHTNESS 1
-//#define PI 3.14159265
+
 //
 //
-//uint8_t LED_Data[LED_MAX][4]; // number of LEDs on the strip
-//uint8_t LED_Mod[LED_MAX][4]; // for brightness
-//int datasentflag = 0;
-//uint16_t effStep = 0;
-//int hit = 0;
-//int ir_counter = 0;
+
 //void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim)
 //{
 //	HAL_TIM_PWM_Stop_DMA(&htim1, TIM_CHANNEL_1);
 //	datasentflag = 1;
 //}
-//
-//void Set_LED(int LEDnum, int Red, int Green, int Blue)
-//{
-//	LED_Data[LEDnum][0] = LEDnum; // first in list is the LED number
-//	LED_Data[LEDnum][1] = Green; // second in list is the green color code
-//	LED_Data[LEDnum][2] = Red; // third in list is the red color code
-//	LED_Data[LEDnum][3] = Blue; // fourth in list is the blue color code
-//}
-//
-//void Set_Brightness (int brightness) // brightness for LEDS from 0- 45 (255 is 100% and 53 is 25% bright scaled to 45 to be some what linear)
-//{
-//# if USE_BRIGHTNESS
-//
-//	if (brightness > 45) brightness = 45;
-//
-//	for (int i =0; i< 144; i++)
-//	{
-//		LED_Mod[i][0] = LED_Data[i][0]; // don't change the first value in the column since its the LED number
-//		for (int j =1; j<4; j++)
-//		{
-//			float angle = 90-brightness; // in degrees
-//			angle = angle*PI / 180; //in radians
-//			LED_Mod[i][j] = (LED_Data[i][j])/(tan(angle)); // for the rest columns divide LED data by tangent value and store it in LED Mod
-//		}
-//
-//	}
-//#endif
-//}
-//
-//uint16_t pwmData[24 * 144 + 50];
-//
 
 
-//void WS2812_Send (void)
-//{
-//	uint32_t indx = 0;
-//	uint32_t color; // 32 variable for the 24 bit color data
-//
-//	for (int i = 0; i<144; i++) // each LED is done individually
-//	{
-//		color = ((LED_Mod [i][1]) << 16) | (LED_Mod[i][2]<<8) | (LED_Mod[i][3]); // shift green 16 , red 8 and blue 0
-//
-//		for (int i = 23; i >= 0; i --) // MSB is sent first
-//		{
-//			if (color&(1 << i)) // to send a 1 the signal is high 68 percent of the time and low 32 percent
-//				                 // to send a 0 the signal is low 68 percent of the time and high 32 percent
-//			{
-//				pwmData[indx] = 60; // 2/3 of  90 (to send a 1)
-//
-//			} else pwmData[indx] = 30; // 1/3 of 90 (to send a 0)
-//
-//			indx ++;
-//
-//		}
-//	}
-//
-//	for (int i = 0; i < 50; i ++) // keep line low for more than 50 to go the second LED, third then ...
-//	{
-//		pwmData[indx] = 0;
-//		indx ++;
-//	}
-//
-//	HAL_TIM_PWM_Start_DMA(&htim1, TIM_CHANNEL_1, (uint32_t *)pwmData, indx); // sent the data to the DMA
-//	while (!datasentflag){}; // DMA is stopped and ready to send another set of data
-//	datasentflag = 0;
-//
-//
-//}
-//uint8_t rainbow_effect_right() {
-//    // Strip ID: 0 - Effect: Rainbow - LEDS: 144
-//    // Steps: 138 - Delay: 20
-//    // Colors: 3 (255.0.0, 0.255.0, 0.0.255)
-//    // Options: rainbowlen=166, toLeft=true,
-//  float factor1, factor2;
-//  uint16_t ind;
-//  for(uint16_t j=0;j<144;j++) {
-//    ind = (uint16_t) (effStep + j * 0.8313253012048193);
-//    switch((int)((ind % 138) / 46)) {
-//      case 0: factor1 = 1.0 - ((float)(ind % 138 - 0 * 46) / 46);
-//              factor2 = (float)((int)(ind - 0) % 138) / 46;
-//              Set_LED(j, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2);
-//              WS2812_Send();
-//              break;
-//      case 1: factor1 = 1.0 - ((float)(ind % 138 - 1 * 46) / 46);
-//              factor2 = (float)((int)(ind - 46) % 138) / 46;
-//              Set_LED(j, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2);
-//              WS2812_Send();
-//              break;
-//      case 2: factor1 = 1.0 - ((float)(ind % 138 - 2 * 46) / 46);
-//              factor2 = (float)((int)(ind - 92) % 138) / 46;
-//              Set_LED(j, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2);
-//              WS2812_Send();
-//              break;
-//    }
-//  }
-//  if(effStep >= 138) {effStep = 0; return 0x03; }
-//  else effStep++;
-//  return 0x01;
-//}
-//
-//int8_t red() { // turn all LEDs red
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 255, 0, 0);
-//        WS2812_Send();
-//    } return 0;
-//}
-//
-//
-//int8_t purple() { // turn all LEDs purple
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 102, 0, 204);
-//        WS2812_Send();
-//    }return 0;
-//}
-//
-//
-//int8_t off() {
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 0, 0, 0);
-//    }
-//    WS2812_Send();
-//    return 0;
-//}
-
-#define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
 
 
+/***********************************Light changing controls**************************************/
+void Set_LED(int LEDnum, int Red, int Green, int Blue)
+{
+	LED_Data[LEDnum][0] = LEDnum; // first in list is the LED number
+	LED_Data[LEDnum][1] = Green; // second in list is the green color code
+	LED_Data[LEDnum][2] = Red; // third in list is the red color code
+	LED_Data[LEDnum][3] = Blue; // fourth in list is the blue color code
+}
+
+void Set_Brightness (int brightness) // brightness for LEDS from 0- 45 (255 is 100% and 53 is 25% bright scaled to 45 to be some what linear)
+{
+# if USE_BRIGHTNESS
+
+	if (brightness > 45) brightness = 45;
+
+	for (int i =0; i< 144; i++)
+	{
+		LED_Mod[i][0] = LED_Data[i][0]; // don't change the first value in the column since its the LED number
+		for (int j =1; j<4; j++)
+		{
+			float angle = 90-brightness; // in degrees
+			angle = angle*PI / 180; //in radians
+			LED_Mod[i][j] = (LED_Data[i][j])/(tan(angle)); // for the rest columns divide LED data by tangent value and store it in LED Mod
+		}
+
+	}
+#endif
+}
+
+// void WS2812_Send (void)
+//   {
+//     uint32_t indx = 0;
+//     uint32_t color; // 32 variable for the 24 bit color data
+
+//     for (int i = 0; i<144; i++) // each LED is done individually
+//     {
+//       color = ((LED_Mod [i][1]) << 16) | (LED_Mod[i][2]<<8) | (LED_Mod[i][3]); // shift green 16 , red 8 and blue 0
+
+//       for (int i = 23; i >= 0; i --) // MSB is sent first
+//       {
+//         if (color&(1 << i)) // to send a 1 the signal is high 68 percent of the time and low 32 percent
+//                           // to send a 0 the signal is low 68 percent of the time and high 32 percent
+//         {
+//           pwmData[indx] = 60; // 2/3 of  90 (to send a 1)
+
+//         } else pwmData[indx] = 30; // 1/3 of 90 (to send a 0)
+
+//         indx ++;
+
+//       }
+//     }
+
+//     for (int i = 0; i < 50; i ++) // keep line low for more than 50 to go the second LED, third then ...
+//     {
+//       pwmData[indx] = 0;
+//       indx ++;
+//     }
+
+//     HAL_TIM_PWM_Start_DMA(&htim1, TIM_CHANNEL_1, (uint32_t *)pwmData, indx); // sent the data to the DMA
+//     while (!datasentflag){}; // DMA is stopped and ready to send another set of data
+//     datasentflag = 0;
+//   }
+/***********************************Light changing controls**************************************/
+
+
+
+/***********************************Light changing options**************************************/
+
+uint8_t rainbow_effect_right(void)
+  {
+      // Strip ID: 0 - Effect: Rainbow - LEDS: 144
+      // Steps: 138 - Delay: 20
+      // Colors: 3 (255.0.0, 0.255.0, 0.0.255)
+      // Options: rainbowlen=166, toLeft=true,
+    float factor1, factor2;
+    uint16_t ind;
+    for(uint16_t j=0;j<144;j++) {
+      ind = (uint16_t) (effStep + j * 0.8313253012048193);
+      switch((int)((ind % 138) / 46)) {
+        case 0: factor1 = 1.0 - ((float)(ind % 138 - 0 * 46) / 46);
+                factor2 = (float)((int)(ind - 0) % 138) / 46;
+                Set_LED(j, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2);
+                WS2812_Send();
+                break;
+        case 1: factor1 = 1.0 - ((float)(ind % 138 - 1 * 46) / 46);
+                factor2 = (float)((int)(ind - 46) % 138) / 46;
+                Set_LED(j, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2);
+                WS2812_Send();
+                break;
+        case 2: factor1 = 1.0 - ((float)(ind % 138 - 2 * 46) / 46);
+                factor2 = (float)((int)(ind - 92) % 138) / 46;
+                Set_LED(j, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2);
+                WS2812_Send();
+                break;
+      }
+    }
+    if(effStep >= 138) {effStep = 0; return 0x03; }
+    else effStep++;
+    return 0x01;
+  }
+
+int8_t red()
+  { // turn all LEDs red
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 255, 0, 0);
+          WS2812_Send();
+      } return 0;
+  }
+
+
+int8_t purple()
+  { // turn all LEDs purple
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 102, 0, 204);
+          WS2812_Send();
+      }return 0;
+  }
+
+
+int8_t off()
+  {
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 0, 0, 0);
+      }
+      WS2812_Send();
+      return 0;
+  }
+/***********************************Light changing options**************************************/
+
+
+
+/****************Lights(hit counter)*******************/
+//	  if (hit == 1) { // Check if the interrupt has set the `hit` variable
+//	 	          ir_counter++; // Increment the counter
+//	 	          hit = 0; // Reset the hit flag
+//
+//	 	          if (ir_counter >= 3) {
+//	 	              // If IR light detected 3 times, show red_and_white effect
+//	 	        	  purple();
+//	 	              Set_Brightness(45); // Adjust brightness
+//	 	              WS2812_Send();
+//	 	              osDelay(5000); // Pause for effect
+//	 	              ir_counter = 0; // Reset counter
+//
+//	 	          } else {
+//	 	              // If fewer than 3 detections, just turn red
+//	 	        	  rainbow_effect_right();
+//	 	              Set_Brightness(45); // Adjust brightness
+//	 	              WS2812_Send();
+//	 	              osDelay(5000);
+//	 	          }
+//
+//	 	          // Turn off LEDs after effect
+//	 	          off();
+//	 	          Set_Brightness(45); // Adjust brightness
+//	 	          WS2812_Send(); // Send updated LED data to the strip
+//	 	      }
+/****************Lights(hit counter)*******************/
 
 
 
@@ -486,6 +536,56 @@ int main(void)
     /* USER CODE BEGIN 3 */
 
 
+
+/****************Lights(hit counter)*******************/
+
+/*I'm going to suject something different such as a swithc case in the while loop:
+ or throw all of this in the interupt call back and make this interupt a high priority than the others.
+so that if you are hit, the controls don't work until the time out sequence has finished.
+	  */
+
+switch(hit)
+  {
+    case 0:
+      break;
+    case 1:
+    case 2:
+      ir_counter++; // Increment the counter
+      rainbow_effect_right();
+      Set_Brightness(45); // Adjust brightness
+      WS2812_Send();
+      osDelay(5000);
+      off();
+      break;
+    case 3:
+      //If IR light detected 3 times, show red_and_white effect
+      purple();
+      Set_Brightness(45); // Adjust brightness
+      WS2812_Send();
+      osDelay(5000); // Pause for effect
+      off();
+      hit = 2;
+      break;
+  }
+
+if(ir_counter==5)
+  { //if drone is struck 5 times, flash rainbow and red lights for 15 seconds then reset the counters and go again
+  int a = 0;
+    Do{
+      rainbow_effect_right();
+      osdelay(500);
+      red();
+      osdelay(500);
+      a=++;
+    }while (a>15);
+    ir_counter = 0;
+    hit = 0;
+    off();
+  }
+/****************Lights(hit counter)*******************/
+
+
+
 /*****************Motor Controls***********************/
 //	  if (value_adc[0]>=3700)  // towards xplus
 //	  {
@@ -526,35 +626,6 @@ int main(void)
 //		  }
 //	  }
 /****************Motor Controls************************/
-
-
-/****************Lights(hit counter)*******************/
-//	  if (hit == 1) { // Check if the interrupt has set the `hit` variable
-//	 	          ir_counter++; // Increment the counter
-//	 	          hit = 0; // Reset the hit flag
-//
-//	 	          if (ir_counter >= 3) {
-//	 	              // If IR light detected 3 times, show red_and_white effect
-//	 	        	  purple();
-//	 	              Set_Brightness(45); // Adjust brightness
-//	 	              WS2812_Send();
-//	 	              osDelay(5000); // Pause for effect
-//	 	              ir_counter = 0; // Reset counter
-//
-//	 	          } else {
-//	 	              // If fewer than 3 detections, just turn red
-//	 	        	  rainbow_effect_right();
-//	 	              Set_Brightness(45); // Adjust brightness
-//	 	              WS2812_Send();
-//	 	              osDelay(5000);
-//	 	          }
-//
-//	 	          // Turn off LEDs after effect
-//	 	          off();
-//	 	          Set_Brightness(45); // Adjust brightness
-//	 	          WS2812_Send(); // Send updated LED data to the strip
-//	 	      }
-/****************Lights(hit counter)*******************/
 
 
   }
