@@ -29,6 +29,12 @@
 #include <string.h>
 #include <stdbool.h>
 #include "reyax_driver.h"
+
+
+
+
+
+/*********************antenna defines*******************/
 #define BUFFER_SIZE 50
 
 /*  The network will be the same for these two devices
@@ -36,6 +42,7 @@
 	is a parameter used to define a group of devices that can communicate with each
 	other within a LoRa network.
 */
+
 #define LoRa_NetworkID 13
 
 #define alphaAddress 1
@@ -61,6 +68,10 @@ uint8_t betabyteReceived = 0; // Store the last received byte
 uint8_t recvd_data; // byte in from USART
 volatile uint8_t betaDataReadyFlag = 0; // Global flag to signal data received
 MessageElement alpha_element,beta_element;
+/*********************antenna defines*******************/
+
+
+
 
 /* USER CODE END Includes */
 
@@ -146,12 +157,21 @@ const osSemaphoreAttr_t toggleLED2sem_attributes = {
 uint32_t value_adc [2];
 const int adcChannelCount = sizeof (value_adc) / sizeof (value_adc[0]);
 volatile int adcConversionComplete = 0;
+
+
+
+/**************************Motor control variables****************************/
 uint16_t x = 250;
 uint16_t y = 250;
 bool run = true;
 
 char xInt[] = "";
 char yInt[] = "";
+/**************************Motor control variables****************************/
+
+
+
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -175,6 +195,11 @@ void toggleLED2(void *argument);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+
+
+
+
+///******************************************LED control settings********************************/
 //#define LED_MAX 144
 //#define USE_BRIGHTNESS 1
 //#define PI 3.14159265
@@ -222,8 +247,12 @@ void toggleLED2(void *argument);
 //
 //uint16_t pwmData[24 * 144 + 50];
 //
+///******************************************LED control settings********************************/
 
 
+
+
+///*****************************************LED controls*****************************************/
 //void WS2812_Send (void)
 //{
 //	uint32_t indx = 0;
@@ -314,6 +343,11 @@ void toggleLED2(void *argument);
 //    WS2812_Send();
 //    return 0;
 //}
+///*****************************************LED controls*****************************************/
+
+
+
+
 
 #define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
 
