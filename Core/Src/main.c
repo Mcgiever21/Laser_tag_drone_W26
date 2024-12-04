@@ -521,44 +521,44 @@ int main(void)
 
 
 /*****************Motor Controls***********************/
-//	  if (value_adc[0]>=3700)  // towards xplus
-//	  {
-//		  if (x<=1200)
-//		  {
-//			  char xData[] = "MOVEX";
-//			  x = x + 50;
-//			  SendMotorCommand(x, xInt, xData);
-//		  }
-//	  }
-//	  if (value_adc[0]<=300)  // towards xplus
-//	  {
-//		  if (x>=300)
-//		  {
-//			  char xData[] = "MOVEX";
-//			  x = x - 50;
-//			  SendMotorCommand(x, xInt, xData);
-//		  }
-//	  }
-//
-//	  if ((value_adc[1]>=3900))   // towards yplus
-//	  {
-//		  if (y<=1200)
-//		  {
-//			  char yData[] = "MOVEY";
-//			  y = y + 50;
-//			  SendMotorCommand(y, yInt, yData);
-//		  }
-//	  }
-//
-//	  if ((value_adc[1]<=200))  // ymin
-//	  {
-//		  if (y>=300)
-//		  {
-//			  char yData[] = "MOVEY";
-//			  y = y - 50;
-//			  SendMotorCommand(y, yInt, yData);
-//		  }
-//	  }
+	  if (value_adc[0]>=3700)  // towards xplus
+	  {
+		  if (x<=1200)
+		  {
+			  char xData[] = "MOVEX";
+			  x = x + 50;
+			  SendMotorCommand(x, xInt, xData);
+		  }
+	  }
+	  if (value_adc[0]<=300)  // towards xplus
+	  {
+		  if (x>=300)
+		  {
+			  char xData[] = "MOVEX";
+			  x = x - 50;
+			  SendMotorCommand(x, xInt, xData);
+		  }
+	  }
+
+	  if ((value_adc[1]>=3900))   // towards yplus
+	  {
+		  if (y<=1200)
+		  {
+			  char yData[] = "MOVEY";
+			  y = y + 50;
+			  SendMotorCommand(y, yInt, yData);
+		  }
+	  }
+
+	  if ((value_adc[1]<=200))  // ymin
+	  {
+		  if (y>=300)
+		  {
+			  char yData[] = "MOVEY";
+			  y = y - 50;
+			  SendMotorCommand(y, yInt, yData);
+		  }
+	  }
 /****************Motor Controls************************/
 
 
@@ -893,17 +893,25 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-//void SendMotorCommand(uint16_t axisVariable, char Int, char messageData[])
-//{
-//	itoa(axisVariable, Int, 10);
-//	strncat(messageData, Int, strlen(Int));
-//	osDelay(500);
-//	MessageElement sample_from_alpha;
-//	sample_from_alpha.theType = OK_MSG;
-//	strncpy(sample_from_alpha.theBuffer, messageData, MAX_MESSAGE_LENGTH - 1);
-//	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-//	LoRa_SendMessage(alpha, betaAddress, messageData);
-//}
+
+
+
+
+/***************************************Motor control signal sender*******************************/
+void SendMotorCommand(uint16_t axisVariable, char Int, char messageData[])
+{
+	itoa(axisVariable, Int, 10);
+	strncat(messageData, Int, strlen(Int));
+	osDelay(500);
+	MessageElement sample_from_alpha;
+	sample_from_alpha.theType = OK_MSG;
+	strncpy(sample_from_alpha.theBuffer, messageData, MAX_MESSAGE_LENGTH - 1);
+	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+	LoRa_SendMessage(alpha, betaAddress, messageData);
+}
+/***************************************Motor control signal sender*******************************/
+
+
 
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
