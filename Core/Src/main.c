@@ -30,7 +30,7 @@
 #include <stdbool.h>
 #include "reyax_driver.h"
 
-
+// This is a test comment
 
 
 
