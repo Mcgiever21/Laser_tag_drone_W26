@@ -73,6 +73,24 @@ MessageElement alpha_element,beta_element;
 
 
 
+
+/*******************************LED Globals***************************************/
+#define LED_MAX 144
+#define USE_BRIGHTNESS 1
+#define PI 3.14159265
+#define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
+uint8_t LED_Data[LED_MAX][4]; // number of LEDs on the strip
+uint8_t LED_Mod[LED_MAX][4]; // for brightness
+uint16_t pwmData[24 * 144 + 50];
+uint16_t effStep = 0;
+int datasentflag = 0;
+bool hit = 0;
+int ir_counter = 0;
+/*******************************LED Globals***************************************/
+
+
+
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -93,6 +111,7 @@ MessageElement alpha_element,beta_element;
 /* Private variables ---------------------------------------------------------*/
 TIM_HandleTypeDef htim1;
 TIM_HandleTypeDef htim2;
+DMA_HandleTypeDef hdma_tim1_ch1;
 
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
@@ -124,14 +143,28 @@ osThreadId_t toggleLEDHandle;
 const osThreadAttr_t toggleLED_attributes = {
   .name = "toggleLED",
   .stack_size = 128 * 4,
-  .priority = (osPriority_t) osPriorityLow,
+  .priority = (osPriority_t) osPriorityBelowNormal,
 };
 /* Definitions for toggleLED2task */
 osThreadId_t toggleLED2taskHandle;
 const osThreadAttr_t toggleLED2task_attributes = {
   .name = "toggleLED2task",
   .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityBelowNormal,
+};
+/* Definitions for EnableHitTask */
+osThreadId_t EnableHitTaskHandle;
+const osThreadAttr_t EnableHitTask_attributes = {
+  .name = "EnableHitTask",
+  .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for ShowHitTask */
+osThreadId_t ShowHitTaskHandle;
+const osThreadAttr_t ShowHitTask_attributes = {
+  .name = "ShowHitTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow7,
 };
 /* Definitions for got_alpha_message */
 osSemaphoreId_t got_alpha_messageHandle;
@@ -152,6 +185,11 @@ const osSemaphoreAttr_t toggleLEDSem_attributes = {
 osSemaphoreId_t toggleLED2semHandle;
 const osSemaphoreAttr_t toggleLED2sem_attributes = {
   .name = "toggleLED2sem"
+};
+/* Definitions for got_hit */
+osSemaphoreId_t got_hitHandle;
+const osSemaphoreAttr_t got_hit_attributes = {
+  .name = "got_hit"
 };
 /* USER CODE BEGIN PV */
 uint32_t value_adc [2];
@@ -177,6 +215,7 @@ char yInt[] = "";
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_USART3_UART_Init(void);
@@ -187,6 +226,8 @@ void GetAlphaRXTask(void *argument);
 void GetBetaRXTask(void *argument);
 void ToggleLED(void *argument);
 void toggleLED2(void *argument);
+void Enable_Hit_Task(void *argument);
+void Show_Hit_Task(void *argument);
 
 /* USER CODE BEGIN PFP */
 
@@ -198,158 +239,140 @@ void toggleLED2(void *argument);
 
 
 
+/***********************************Light changing controls**************************************/
+void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim)
+{
+	HAL_TIM_PWM_Stop_DMA(&htim1, TIM_CHANNEL_1);
+	datasentflag = 1;
+}
 
-///******************************************LED control settings********************************/
-//#define LED_MAX 144
-//#define USE_BRIGHTNESS 1
-//#define PI 3.14159265
-//
-//
-//uint8_t LED_Data[LED_MAX][4]; // number of LEDs on the strip
-//uint8_t LED_Mod[LED_MAX][4]; // for brightness
-//int datasentflag = 0;
-//uint16_t effStep = 0;
-//int hit = 0;
-//int ir_counter = 0;
-//void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim)
-//{
-//	HAL_TIM_PWM_Stop_DMA(&htim1, TIM_CHANNEL_1);
-//	datasentflag = 1;
-//}
-//
-//void Set_LED(int LEDnum, int Red, int Green, int Blue)
-//{
-//	LED_Data[LEDnum][0] = LEDnum; // first in list is the LED number
-//	LED_Data[LEDnum][1] = Green; // second in list is the green color code
-//	LED_Data[LEDnum][2] = Red; // third in list is the red color code
-//	LED_Data[LEDnum][3] = Blue; // fourth in list is the blue color code
-//}
-//
-//void Set_Brightness (int brightness) // brightness for LEDS from 0- 45 (255 is 100% and 53 is 25% bright scaled to 45 to be some what linear)
-//{
-//# if USE_BRIGHTNESS
-//
-//	if (brightness > 45) brightness = 45;
-//
-//	for (int i =0; i< 144; i++)
-//	{
-//		LED_Mod[i][0] = LED_Data[i][0]; // don't change the first value in the column since its the LED number
-//		for (int j =1; j<4; j++)
-//		{
-//			float angle = 90-brightness; // in degrees
-//			angle = angle*PI / 180; //in radians
-//			LED_Mod[i][j] = (LED_Data[i][j])/(tan(angle)); // for the rest columns divide LED data by tangent value and store it in LED Mod
-//		}
-//
-//	}
-//#endif
-//}
-//
-//uint16_t pwmData[24 * 144 + 50];
-//
-///******************************************LED control settings********************************/
+void WS2812_Send (void)
+  {
+    uint32_t indx = 0;
+    uint32_t color; // 32 variable for the 24 bit color data
+
+    for (int i = 0; i<144; i++) // each LED is done individually
+    {
+      color = ((LED_Mod [i][1]) << 16) | (LED_Mod[i][2]<<8) | (LED_Mod[i][3]); // shift green 16 , red 8 and blue 0
+
+      for (int i = 23; i >= 0; i --) // MSB is sent first
+      {
+        if (color&(1 << i)) // to send a 1 the signal is high 68 percent of the time and low 32 percent
+                          // to send a 0 the signal is low 68 percent of the time and high 32 percent
+        {
+          pwmData[indx] = 60; // 2/3 of  90 (to send a 1)
+
+        } else pwmData[indx] = 30; // 1/3 of 90 (to send a 0)
+
+        indx ++;
+
+      }
+    }
+
+    for (int i = 0; i < 50; i ++) // keep line low for more than 50 to go the second LED, third then ...
+    {
+      pwmData[indx] = 0;
+      indx ++;
+    }
+
+    HAL_TIM_PWM_Start_DMA(&htim1, TIM_CHANNEL_1, (uint32_t *)pwmData, indx); // sent the data to the DMA
+    while (!datasentflag){}; // DMA is stopped and ready to send another set of data
+    datasentflag = 0;
+  }
+/***********************************Light changing controls**************************************/
 
 
 
 
-///*****************************************LED controls*****************************************/
-//void WS2812_Send (void)
-//{
-//	uint32_t indx = 0;
-//	uint32_t color; // 32 variable for the 24 bit color data
-//
-//	for (int i = 0; i<144; i++) // each LED is done individually
-//	{
-//		color = ((LED_Mod [i][1]) << 16) | (LED_Mod[i][2]<<8) | (LED_Mod[i][3]); // shift green 16 , red 8 and blue 0
-//
-//		for (int i = 23; i >= 0; i --) // MSB is sent first
-//		{
-//			if (color&(1 << i)) // to send a 1 the signal is high 68 percent of the time and low 32 percent
-//				                 // to send a 0 the signal is low 68 percent of the time and high 32 percent
-//			{
-//				pwmData[indx] = 60; // 2/3 of  90 (to send a 1)
-//
-//			} else pwmData[indx] = 30; // 1/3 of 90 (to send a 0)
-//
-//			indx ++;
-//
-//		}
-//	}
-//
-//	for (int i = 0; i < 50; i ++) // keep line low for more than 50 to go the second LED, third then ...
-//	{
-//		pwmData[indx] = 0;
-//		indx ++;
-//	}
-//
-//	HAL_TIM_PWM_Start_DMA(&htim1, TIM_CHANNEL_1, (uint32_t *)pwmData, indx); // sent the data to the DMA
-//	while (!datasentflag){}; // DMA is stopped and ready to send another set of data
-//	datasentflag = 0;
-//
-//
-//}
-//uint8_t rainbow_effect_right() {
-//    // Strip ID: 0 - Effect: Rainbow - LEDS: 144
-//    // Steps: 138 - Delay: 20
-//    // Colors: 3 (255.0.0, 0.255.0, 0.0.255)
-//    // Options: rainbowlen=166, toLeft=true,
-//  float factor1, factor2;
-//  uint16_t ind;
-//  for(uint16_t j=0;j<144;j++) {
-//    ind = (uint16_t) (effStep + j * 0.8313253012048193);
-//    switch((int)((ind % 138) / 46)) {
-//      case 0: factor1 = 1.0 - ((float)(ind % 138 - 0 * 46) / 46);
-//              factor2 = (float)((int)(ind - 0) % 138) / 46;
-//              Set_LED(j, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2);
-//              WS2812_Send();
-//              break;
-//      case 1: factor1 = 1.0 - ((float)(ind % 138 - 1 * 46) / 46);
-//              factor2 = (float)((int)(ind - 46) % 138) / 46;
-//              Set_LED(j, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2);
-//              WS2812_Send();
-//              break;
-//      case 2: factor1 = 1.0 - ((float)(ind % 138 - 2 * 46) / 46);
-//              factor2 = (float)((int)(ind - 92) % 138) / 46;
-//              Set_LED(j, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2);
-//              WS2812_Send();
-//              break;
-//    }
-//  }
-//  if(effStep >= 138) {effStep = 0; return 0x03; }
-//  else effStep++;
-//  return 0x01;
-//}
-//
-//int8_t red() { // turn all LEDs red
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 255, 0, 0);
-//        WS2812_Send();
-//    } return 0;
-//}
-//
-//
-//int8_t purple() { // turn all LEDs purple
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 102, 0, 204);
-//        WS2812_Send();
-//    }return 0;
-//}
-//
-//
-//int8_t off() {
-//    for (int i = 0; i < 144; i++) {
-//        Set_LED(i, 0, 0, 0);
-//    }
-//    WS2812_Send();
-//    return 0;
-//}
-///*****************************************LED controls*****************************************/
+/***********************************Light changing options**************************************/
+void Set_LED(int LEDnum, int Red, int Green, int Blue)
+{
+	LED_Data[LEDnum][0] = LEDnum; // first in list is the LED number
+	LED_Data[LEDnum][1] = Green; // second in list is the green color code
+	LED_Data[LEDnum][2] = Red; // third in list is the red color code
+	LED_Data[LEDnum][3] = Blue; // fourth in list is the blue color code
+}
+
+void Set_Brightness (int brightness) // brightness for LEDS from 0- 45 (255 is 100% and 53 is 25% bright scaled to 45 to be some what linear)
+{
+# if USE_BRIGHTNESS
+
+	if (brightness > 45) brightness = 45;
+
+	for (int i =0; i< 144; i++)
+	{
+		LED_Mod[i][0] = LED_Data[i][0]; // don't change the first value in the column since its the LED number
+		for (int j =1; j<4; j++)
+		{
+			float angle = 90-brightness; // in degrees
+			angle = angle*PI / 180; //in radians
+			LED_Mod[i][j] = (LED_Data[i][j])/(tan(angle)); // for the rest columns divide LED data by tangent value and store it in LED Mod
+		}
+
+	}
+#endif
+}
+
+uint8_t rainbow_effect_right(void)
+  {
+      // Strip ID: 0 - Effect: Rainbow - LEDS: 144
+      // Steps: 138 - Delay: 20
+      // Colors: 3 (255.0.0, 0.255.0, 0.0.255)
+      // Options: rainbowlen=166, toLeft=true,
+    float factor1, factor2;
+    uint16_t ind;
+    for(uint16_t j=0;j<144;j++) {
+      ind = (uint16_t) (effStep + j * 0.8313253012048193);
+      switch((int)((ind % 138) / 46)) {
+        case 0: factor1 = 1.0 - ((float)(ind % 138 - 0 * 46) / 46);
+                factor2 = (float)((int)(ind - 0) % 138) / 46;
+                Set_LED(j, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2);
+                WS2812_Send();
+                break;
+        case 1: factor1 = 1.0 - ((float)(ind % 138 - 1 * 46) / 46);
+                factor2 = (float)((int)(ind - 46) % 138) / 46;
+                Set_LED(j, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2, 0 * factor1 + 255 * factor2);
+                WS2812_Send();
+                break;
+        case 2: factor1 = 1.0 - ((float)(ind % 138 - 2 * 46) / 46);
+                factor2 = (float)((int)(ind - 92) % 138) / 46;
+                Set_LED(j, 0 * factor1 + 255 * factor2, 0 * factor1 + 0 * factor2, 255 * factor1 + 0 * factor2);
+                WS2812_Send();
+                break;
+      }
+    }
+    if(effStep >= 138) {effStep = 0; return 0x03; }
+    else effStep++;
+    return 0x01;
+  }
+
+int8_t red()
+  { // turn all LEDs red
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 255, 0, 0);
+          WS2812_Send();
+      } return 0;
+  }
 
 
+int8_t purple()
+  { // turn all LEDs purple
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 102, 0, 204);
+          WS2812_Send();
+      }return 0;
+  }
 
 
-
-#define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
+int8_t off()
+  {
+      for (int i = 0; i < 144; i++) {
+          Set_LED(i, 0, 0, 0);
+      }
+      WS2812_Send();
+      return 0;
+  }
+/***********************************Light changing options**************************************/
 
 
 
@@ -424,6 +447,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_USART2_UART_Init();
   MX_USART1_UART_Init();
   MX_USART3_UART_Init();
@@ -436,9 +460,7 @@ int main(void)
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 
-//  red();
-//  Set_Brightness(45);
-//  WS2812_Send();
+
 
 
   /* USER CODE END 2 */
@@ -462,6 +484,9 @@ int main(void)
 
   /* creation of toggleLED2sem */
   toggleLED2semHandle = osSemaphoreNew(1, 0, &toggleLED2sem_attributes);
+
+  /* creation of got_hit */
+  got_hitHandle = osSemaphoreNew(1, 0, &got_hit_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -494,6 +519,12 @@ int main(void)
   /* creation of toggleLED2task */
   toggleLED2taskHandle = osThreadNew(toggleLED2, NULL, &toggleLED2task_attributes);
 
+  /* creation of EnableHitTask */
+  EnableHitTaskHandle = osThreadNew(Enable_Hit_Task, NULL, &EnableHitTask_attributes);
+
+  /* creation of ShowHitTask */
+  ShowHitTaskHandle = osThreadNew(Show_Hit_Task, NULL, &ShowHitTask_attributes);
+
   /* USER CODE BEGIN RTOS_THREADS */
   /* creation of AlphaRXTask */
   AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
@@ -518,6 +549,43 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+
+
+/****************Lights(hit counter)*******************/
+
+/*I'm going to suject something different such as a swithc case in the while loop:
+or throw all of this in the interupt call back and make this interupt a high priority than the others.
+so that if you are hit, the controls don't work until the time out sequence has finished.
+  */
+//
+//	  if (hit) { // Check if the interrupt has set the `hit` variable
+//	  	          ir_counter++; // Increment the counter
+//	  	          hit = 0; // Reset the hit flag
+//
+//	  	          if (ir_counter >= 3) {
+//	  	              // If IR light detected 3 times, show red_and_white effect
+//	  	        	  purple();
+//	  	              Set_Brightness(45); // Adjust brightness
+//	  	              WS2812_Send();
+//	  	              osDelay(5000); // Pause for effect
+//	  	              ir_counter = 0; // Reset counter
+//
+//	  	          } else {
+//	  	              // If fewer than 3 detections, just turn red
+//	  	        	  rainbow_effect_right();
+//	  	              Set_Brightness(45); // Adjust brightness
+//	  	              WS2812_Send();
+//	  	              osDelay(5000);
+//	  	          }
+//
+//	  	          // Turn off LEDs after effect
+//	  	          off();
+//	  	          Set_Brightness(45); // Adjust brightness
+//	  	          WS2812_Send(); // Send updated LED data to the strip
+//	  	      }
+/****************Lights(hit counter)*******************/
+
 
 
 /*****************Motor Controls***********************/
@@ -658,6 +726,8 @@ static void MX_TIM1_Init(void)
 
   TIM_ClockConfigTypeDef sClockSourceConfig = {0};
   TIM_MasterConfigTypeDef sMasterConfig = {0};
+  TIM_OC_InitTypeDef sConfigOC = {0};
+  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig = {0};
 
   /* USER CODE BEGIN TIM1_Init 1 */
 
@@ -678,6 +748,10 @@ static void MX_TIM1_Init(void)
   {
     Error_Handler();
   }
+  if (HAL_TIM_PWM_Init(&htim1) != HAL_OK)
+  {
+    Error_Handler();
+  }
   sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
   sMasterConfig.MasterOutputTrigger2 = TIM_TRGO2_RESET;
   sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
@@ -685,9 +759,36 @@ static void MX_TIM1_Init(void)
   {
     Error_Handler();
   }
+  sConfigOC.OCMode = TIM_OCMODE_PWM1;
+  sConfigOC.Pulse = 0;
+  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
+  sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
+  sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+  sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
+  sConfigOC.OCNIdleState = TIM_OCNIDLESTATE_RESET;
+  if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sBreakDeadTimeConfig.OffStateRunMode = TIM_OSSR_DISABLE;
+  sBreakDeadTimeConfig.OffStateIDLEMode = TIM_OSSI_DISABLE;
+  sBreakDeadTimeConfig.LockLevel = TIM_LOCKLEVEL_OFF;
+  sBreakDeadTimeConfig.DeadTime = 0;
+  sBreakDeadTimeConfig.BreakState = TIM_BREAK_DISABLE;
+  sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_HIGH;
+  sBreakDeadTimeConfig.BreakFilter = 0;
+  sBreakDeadTimeConfig.Break2State = TIM_BREAK2_DISABLE;
+  sBreakDeadTimeConfig.Break2Polarity = TIM_BREAK2POLARITY_HIGH;
+  sBreakDeadTimeConfig.Break2Filter = 0;
+  sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
+  if (HAL_TIMEx_ConfigBreakDeadTime(&htim1, &sBreakDeadTimeConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE BEGIN TIM1_Init 2 */
 
   /* USER CODE END TIM1_Init 2 */
+  HAL_TIM_MspPostInit(&htim1);
 
 }
 
@@ -842,6 +943,22 @@ static void MX_USART3_UART_Init(void)
 }
 
 /**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Channel2_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Channel2_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel2_IRQn);
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -864,6 +981,12 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, LED2_Pin|LED1_Pin, GPIO_PIN_RESET);
 
+  /*Configure GPIO pin : SENSOR_Pin */
+  GPIO_InitStruct.Pin = SENSOR_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(SENSOR_GPIO_Port, &GPIO_InitStruct);
+
   /*Configure GPIO pin : LD2_Pin */
   GPIO_InitStruct.Pin = LD2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -885,6 +1008,9 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(ToggleButton_GPIO_Port, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 
@@ -908,6 +1034,7 @@ static void MX_GPIO_Init(void)
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 	if (GPIO_Pin == ToggleButton_Pin){
+		printf("Toggle button pushed");
 		char from_alpha_message[] = "TOGGLE LED";
 		MessageElement sample_from_alpha;
 		sample_from_alpha.theType = OK_MSG;
@@ -916,15 +1043,32 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 		LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 	}
 
-//	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
-//			hit = 1;
-//
-//
-//	   } else {
+
+
+/*****************************laser sensor interupt for hit detection*******************************/
+	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
+	    	// HAL_GPIO_WritePin(blue_LED_GPIO_Port, blue_LED_Pin, 1);// Sensor detected the laser, turn on the LED
+			hit = 1;
+//			printf("Sensor Pin activited");
+			//red();
+			//Set_Brightness(45);
+			// WS2812_Send();
+	        __HAL_GPIO_EXTI_CLEAR_IT(SENSOR_Pin);	//maybe
+
+	        // Disable the interrupt
+	        HAL_NVIC_DisableIRQ(EXTI0_IRQn);
+	        osSemaphoreRelease(got_hitHandle);
+
+
+	   }
+//	else {
 //	      // Sensor did not detect the laser, turn off the blue LED and Laser
 //		   hit = 0;
 //
 //	    }
+
+/*****************************laser sensor interupt for hit detection*******************************/
+
 
 
 }
@@ -1026,6 +1170,9 @@ void StartDefaultTask(void *argument)
 // HAL_UART_Receive_IT(&huart1, &alphabyteReceived, 1); //start receiving messages before a command
 // LoRa_SendCommand(alphaUART,"AT");
 
+
+
+/************************************antenna setup and send*****************************************/
 // setup the network and the address for both:
 // Alpha
 	LoRa_SetNetworkID(alpha, NETWORK_ID);
@@ -1039,6 +1186,9 @@ void StartDefaultTask(void *argument)
 	osDelay(1500);	// added a delay in between the two send commands
 	LoRa_SendMessage(beta, alphaAddress, from_beta_message);
 //	while(1);	// commented out
+/************************************antenna setup and send*****************************************/
+
+
 
 // HAL_UART_Receive_IT(&huart3, &betabyteReceived, 1); //start receiving messages before a command
 // LoRa_SendCommand(betaUART,"AT");
@@ -1145,6 +1295,73 @@ void toggleLED2(void *argument)
 	  HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin); // Toggle LED
   }
   /* USER CODE END toggleLED2 */
+}
+
+/* USER CODE BEGIN Header_Enable_Hit_Task */
+/**
+* @brief Function implementing the EnableHitTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Enable_Hit_Task */
+void Enable_Hit_Task(void *argument)
+{
+  /* USER CODE BEGIN Enable_Hit_Task */
+  /* Infinite loop */
+  for(;;)
+  {
+	osSemaphoreAcquire(got_hitHandle, osWaitForever);
+	HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+    while (SENSOR_Pin == 0)
+    {
+    	// wait for the pin voltage to go high
+    }
+  }
+  /* USER CODE END Enable_Hit_Task */
+}
+
+/* USER CODE BEGIN Header_Show_Hit_Task */
+/**
+* @brief Function implementing the ShowHitTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Show_Hit_Task */
+void Show_Hit_Task(void *argument)
+{
+  /* USER CODE BEGIN Show_Hit_Task */
+  /* Infinite loop */
+  for(;;)
+  {
+	  osSemaphoreAcquire(got_hitHandle, osWaitForever);
+	  ir_counter++; // Increment the counter
+	  hit = 0; // Reset the hit flag
+
+	  if (ir_counter >= 3) {
+		  // If IR light detected 3 times, show red_and_white effect
+		  purple();
+		  Set_Brightness(45); // Adjust brightness
+		  WS2812_Send();
+		  osDelay(5000); // Pause for effect
+		  ir_counter = 0; // Reset counter
+
+	  } else {
+		  // If fewer than 3 detections, just turn red
+		  rainbow_effect_right();
+		  Set_Brightness(45); // Adjust brightness
+		  WS2812_Send();
+		  osDelay(5000);
+	  }
+
+	  // Turn off LEDs after effect
+	  off();
+	  Set_Brightness(45); // Adjust brightness
+	  WS2812_Send(); // Send updated LED data to the strip
+	  osSemaphoreRelease(got_hitHandle);
+	  osDelay(100);
+  }
+
+  /* USER CODE END Show_Hit_Task */
 }
 
 /**
