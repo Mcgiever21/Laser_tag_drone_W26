@@ -1320,7 +1320,102 @@ void Start_MotorY_Recieve(void *argument)
 	 __HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_1, y);
     osDelay(1);
   }
+<<<<<<< Updated upstream
   /* USER CODE END Start_MotorY_Recieve */
+=======
+
+  /* USER CODE END Show_Hit_Task */
+}
+
+/* USER CODE BEGIN Header_StartGetJoystick */
+/**
+* @brief Function implementing the getJoyStick thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartGetJoystick */
+void StartGetJoystick(void *argument)
+{
+  /* USER CODE BEGIN StartGetJoystick */
+  /* Infinite loop */
+  for(;;)
+  {
+	  osSemaphoreAcquire(JoyStickHandle, osWaitForever);
+	  HAL_ADC_Start_DMA(&hadc1,(uint32_t*) value_adc, adcChannelCount);
+
+	  if (value_adc[0]>=3700)  // towards xplus
+	  {
+		  if (x<=1200)
+  		  {
+  			  x = x + 50;
+  		  }
+  		  osDelay(25);
+  	  }
+  	  if (value_adc[0]<=300)  // towards xplus
+  	  {
+  		  if (x>=300)
+  		  {
+  			  x = x - 50;
+  		  }
+  		  osDelay(25);
+  	  }
+  	  if ((value_adc[1]>=3900))   // towards yplus
+  	  {
+  		  if (y<=1200)
+  		  {
+  			  y = y + 50;
+  		  }
+  		  osDelay(25);
+	  	  }
+
+  	  if ((value_adc[1]<=200))  // ymin
+  	  {
+  		  if (y>=300)
+  		  {
+  			  y = y - 50;
+  		  }
+  		  osDelay(25);
+  	  }
+  	  osSemaphoreRelease(JoyStickHandle);
+
+    osDelay(50);
+  }
+  /* USER CODE END StartGetJoystick */
+}
+
+/* USER CODE BEGIN Header_StartSetServo */
+/**
+* @brief Function implementing the setServo thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartSetServo */
+void StartSetServo(void *argument)
+{
+  /* USER CODE BEGIN StartSetServo */
+  /* Infinite loop */
+  for(;;)
+  {
+	 char movement[10];
+	osSemaphoreAcquire(ServoMotorHandle, osWaitForever);
+	if(MotorMessage[0]=="X")
+	{
+		memcpy(MotorMessage,&movement[0],sizeof(movement[0]));
+		memcpy(movement,&MotorMessage,sizeof(movement[0]));
+		__HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_2, movement); // write to motor x
+		osSemaphoreRelease(ServoMotorHandle);
+		osDelay(50);
+	}else if(MotorMessage[0]=="Y")
+	{
+		memcpy(MotorMessage,&movement[0],sizeof(movement[0]));
+		memcpy(movement,&MotorMessage,sizeof(movement[0]));
+		__HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_1, movement); // write to motor x
+		osSemaphoreRelease(ServoMotorHandle);
+		osDelay(50);
+	}
+  }
+  /* USER CODE END StartSetServo */
+>>>>>>> Stashed changes
 }
 
 /**
