@@ -73,6 +73,7 @@ MessageElement alpha_element,beta_element;
 
 
 
+
 /*******************************LED Globals***************************************/
 #define LED_MAX 144
 #define USE_BRIGHTNESS 1
@@ -86,6 +87,7 @@ int datasentflag = 0;
 bool hit = 0;
 int ir_counter = 0;
 /*******************************LED Globals***************************************/
+
 
 
 
@@ -233,7 +235,6 @@ void Show_Hit_Task(void *argument);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
 
 
 
