@@ -52,9 +52,11 @@ void MemManage_Handler(void);
 void BusFault_Handler(void);
 void UsageFault_Handler(void);
 void DebugMon_Handler(void);
+
+void EXTI0_IRQHandler(void);
 void DMA1_Channel1_IRQHandler(void);
 void DMA1_Channel2_IRQHandler(void);
-void DMA1_Channel3_IRQHandler(void);
+
 void TIM1_UP_TIM16_IRQHandler(void);
 void USART1_IRQHandler(void);
 void USART3_IRQHandler(void);
