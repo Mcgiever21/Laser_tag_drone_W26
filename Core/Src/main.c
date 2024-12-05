@@ -83,7 +83,7 @@ uint8_t LED_Mod[LED_MAX][4]; // for brightness
 uint16_t pwmData[24 * 144 + 50];
 uint16_t effStep = 0;
 int datasentflag = 0;
-int hit = 0;
+bool hit = 0;
 int ir_counter = 0;
 /*******************************LED Globals***************************************/
 
@@ -141,14 +141,28 @@ osThreadId_t toggleLEDHandle;
 const osThreadAttr_t toggleLED_attributes = {
   .name = "toggleLED",
   .stack_size = 128 * 4,
-  .priority = (osPriority_t) osPriorityLow,
+  .priority = (osPriority_t) osPriorityBelowNormal,
 };
 /* Definitions for toggleLED2task */
 osThreadId_t toggleLED2taskHandle;
 const osThreadAttr_t toggleLED2task_attributes = {
   .name = "toggleLED2task",
   .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityBelowNormal,
+};
+/* Definitions for EnableHitTask */
+osThreadId_t EnableHitTaskHandle;
+const osThreadAttr_t EnableHitTask_attributes = {
+  .name = "EnableHitTask",
+  .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for ShowHitTask */
+osThreadId_t ShowHitTaskHandle;
+const osThreadAttr_t ShowHitTask_attributes = {
+  .name = "ShowHitTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityLow7,
 };
 /* Definitions for got_alpha_message */
 osSemaphoreId_t got_alpha_messageHandle;
@@ -169,6 +183,11 @@ const osSemaphoreAttr_t toggleLEDSem_attributes = {
 osSemaphoreId_t toggleLED2semHandle;
 const osSemaphoreAttr_t toggleLED2sem_attributes = {
   .name = "toggleLED2sem"
+};
+/* Definitions for got_hit */
+osSemaphoreId_t got_hitHandle;
+const osSemaphoreAttr_t got_hit_attributes = {
+  .name = "got_hit"
 };
 /* USER CODE BEGIN PV */
 uint32_t value_adc [2];
@@ -205,6 +224,8 @@ void GetAlphaRXTask(void *argument);
 void GetBetaRXTask(void *argument);
 void ToggleLED(void *argument);
 void toggleLED2(void *argument);
+void Enable_Hit_Task(void *argument);
+void Show_Hit_Task(void *argument);
 
 /* USER CODE BEGIN PFP */
 
@@ -438,9 +459,7 @@ int main(void)
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 
-//  red();
-//  Set_Brightness(45);
-//  WS2812_Send();
+
 
 
   /* USER CODE END 2 */
@@ -464,6 +483,9 @@ int main(void)
 
   /* creation of toggleLED2sem */
   toggleLED2semHandle = osSemaphoreNew(1, 0, &toggleLED2sem_attributes);
+
+  /* creation of got_hit */
+  got_hitHandle = osSemaphoreNew(1, 0, &got_hit_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -495,6 +517,12 @@ int main(void)
 
   /* creation of toggleLED2task */
   toggleLED2taskHandle = osThreadNew(toggleLED2, NULL, &toggleLED2task_attributes);
+
+  /* creation of EnableHitTask */
+  EnableHitTaskHandle = osThreadNew(Enable_Hit_Task, NULL, &EnableHitTask_attributes);
+
+  /* creation of ShowHitTask */
+  ShowHitTaskHandle = osThreadNew(Show_Hit_Task, NULL, &ShowHitTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* creation of AlphaRXTask */
@@ -529,47 +557,32 @@ int main(void)
 or throw all of this in the interupt call back and make this interupt a high priority than the others.
 so that if you are hit, the controls don't work until the time out sequence has finished.
   */
-
-switch(hit)
-{
-  case 0:
-	break;
-  case 1:
-  case 2:
-	ir_counter++; // Increment the counter
-	rainbow_effect_right();
-	Set_Brightness(45); // Adjust brightness
-	WS2812_Send();
-	osDelay(2500);
-	off();
-	osDelay(2500);
-	break;
-  case 3:
-	//If IR light detected 3 times, show red_and_white effect
-	purple();
-	Set_Brightness(45); // Adjust brightness
-	WS2812_Send();
-	osDelay(2500); // Pause for effect
-	off();
-	osDelay(2500);
-	hit = 2;
-	break;
-}
-
-if(ir_counter==5)
-{ //if drone is struck 5 times, flash rainbow and red lights for 15 seconds then reset the counters and go again
-int a = 0;
-  do{
-	rainbow_effect_right();
-	osDelay(500);
-	red();
-	osDelay(500);
-	a++;
-  }while (a>15);
-  ir_counter = 0;
-  hit = 0;
-  off();
-}
+//
+//	  if (hit) { // Check if the interrupt has set the `hit` variable
+//	  	          ir_counter++; // Increment the counter
+//	  	          hit = 0; // Reset the hit flag
+//
+//	  	          if (ir_counter >= 3) {
+//	  	              // If IR light detected 3 times, show red_and_white effect
+//	  	        	  purple();
+//	  	              Set_Brightness(45); // Adjust brightness
+//	  	              WS2812_Send();
+//	  	              osDelay(5000); // Pause for effect
+//	  	              ir_counter = 0; // Reset counter
+//
+//	  	          } else {
+//	  	              // If fewer than 3 detections, just turn red
+//	  	        	  rainbow_effect_right();
+//	  	              Set_Brightness(45); // Adjust brightness
+//	  	              WS2812_Send();
+//	  	              osDelay(5000);
+//	  	          }
+//
+//	  	          // Turn off LEDs after effect
+//	  	          off();
+//	  	          Set_Brightness(45); // Adjust brightness
+//	  	          WS2812_Send(); // Send updated LED data to the strip
+//	  	      }
 /****************Lights(hit counter)*******************/
 
 
@@ -967,6 +980,12 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, LED2_Pin|LED1_Pin, GPIO_PIN_RESET);
 
+  /*Configure GPIO pin : SENSOR_Pin */
+  GPIO_InitStruct.Pin = SENSOR_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(SENSOR_GPIO_Port, &GPIO_InitStruct);
+
   /*Configure GPIO pin : LD2_Pin */
   GPIO_InitStruct.Pin = LD2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -987,13 +1006,10 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(ToggleButton_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : SENSOR_Pin */
-  GPIO_InitStruct.Pin = SENSOR_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-  GPIO_InitStruct.Pull = GPIO_PULLUP;
-  HAL_GPIO_Init(SENSOR_GPIO_Port, &GPIO_InitStruct);
-
   /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 
@@ -1017,6 +1033,7 @@ static void MX_GPIO_Init(void)
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 	if (GPIO_Pin == ToggleButton_Pin){
+		printf("Toggle button pushed");
 		char from_alpha_message[] = "TOGGLE LED";
 		MessageElement sample_from_alpha;
 		sample_from_alpha.theType = OK_MSG;
@@ -1029,15 +1046,26 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 
 /*****************************laser sensor interupt for hit detection*******************************/
 	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
-			hit +=hit;
-	}
-//
-//
-//	   } else {
+	    	// HAL_GPIO_WritePin(blue_LED_GPIO_Port, blue_LED_Pin, 1);// Sensor detected the laser, turn on the LED
+			hit = 1;
+//			printf("Sensor Pin activited");
+			//red();
+			//Set_Brightness(45);
+			// WS2812_Send();
+	        __HAL_GPIO_EXTI_CLEAR_IT(SENSOR_Pin);	//maybe
+
+	        // Disable the interrupt
+	        HAL_NVIC_DisableIRQ(EXTI0_IRQn);
+	        osSemaphoreRelease(got_hitHandle);
+
+
+	   }
+//	else {
 //	      // Sensor did not detect the laser, turn off the blue LED and Laser
 //		   hit = 0;
 //
 //	    }
+
 /*****************************laser sensor interupt for hit detection*******************************/
 
 
@@ -1266,6 +1294,73 @@ void toggleLED2(void *argument)
 	  HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin); // Toggle LED
   }
   /* USER CODE END toggleLED2 */
+}
+
+/* USER CODE BEGIN Header_Enable_Hit_Task */
+/**
+* @brief Function implementing the EnableHitTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Enable_Hit_Task */
+void Enable_Hit_Task(void *argument)
+{
+  /* USER CODE BEGIN Enable_Hit_Task */
+  /* Infinite loop */
+  for(;;)
+  {
+	osSemaphoreAcquire(got_hitHandle, osWaitForever);
+	HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+    while (SENSOR_Pin == 0)
+    {
+    	// wait for the pin voltage to go high
+    }
+  }
+  /* USER CODE END Enable_Hit_Task */
+}
+
+/* USER CODE BEGIN Header_Show_Hit_Task */
+/**
+* @brief Function implementing the ShowHitTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Show_Hit_Task */
+void Show_Hit_Task(void *argument)
+{
+  /* USER CODE BEGIN Show_Hit_Task */
+  /* Infinite loop */
+  for(;;)
+  {
+	  osSemaphoreAcquire(got_hitHandle, osWaitForever);
+	  ir_counter++; // Increment the counter
+	  hit = 0; // Reset the hit flag
+
+	  if (ir_counter >= 3) {
+		  // If IR light detected 3 times, show red_and_white effect
+		  purple();
+		  Set_Brightness(45); // Adjust brightness
+		  WS2812_Send();
+		  osDelay(5000); // Pause for effect
+		  ir_counter = 0; // Reset counter
+
+	  } else {
+		  // If fewer than 3 detections, just turn red
+		  rainbow_effect_right();
+		  Set_Brightness(45); // Adjust brightness
+		  WS2812_Send();
+		  osDelay(5000);
+	  }
+
+	  // Turn off LEDs after effect
+	  off();
+	  Set_Brightness(45); // Adjust brightness
+	  WS2812_Send(); // Send updated LED data to the strip
+	  osSemaphoreRelease(got_hitHandle);
+	  osDelay(100);
+  }
+
+  /* USER CODE END Show_Hit_Task */
 }
 
 /**
