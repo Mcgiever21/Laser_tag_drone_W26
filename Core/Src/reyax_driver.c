@@ -21,6 +21,7 @@ extern osSemaphoreId_t MotorYSemHandle;
 extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
+extern char MotorMessage[];
 
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
@@ -236,10 +237,14 @@ MessageElement processReceivedData(const char *data) {
             if (!strcmp("TOGGLE LED", message)){
             	osSemaphoreRelease(toggleLEDSemHandle);
             	osSemaphoreRelease(toggleLED2semHandle);
-            } else if(!strcmp("MOVEX", message[1..5])){
+            } else if(!strncmp("MOVEX", message,5)){
+            	int elements = (sizeof(message)/sizeof(message[0])) -5;
+            	memcpy(MotorMessage,&message[4],elements*sizeof(MotorMessage[0]));
             	osSemaphoreRelease(MotorXSemHandle);
-            } else if(!strcmp("MOVEY", message[...5])){
-            	osSemaphoreRelease(MotorXSemHandle);
+            } else if(!strncmp("MOVEY", message,5)){
+            	int elements = (sizeof(message)/sizeof(message[0])) -5;
+            	memcpy(MotorMessage,&message[4],elements*sizeof(MotorMessage[0]));
+            	osSemaphoreRelease(MotorYSemHandle);
             }
             // Process the message as needed sdf
         } else {

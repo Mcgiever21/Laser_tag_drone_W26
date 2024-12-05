@@ -32,7 +32,7 @@
 
 // This is a test comment
 
-
+char MotorMessage[] = {0};
 
 /*********************antenna defines*******************/
 #define BUFFER_SIZE 50
@@ -51,7 +51,6 @@
 // Alpha and Beta are buffers for the two Reyax
 char alphaRX_Buffer[BUFFER_SIZE]= {0};
 char alphaTX_Buffer[BUFFER_SIZE]= {0};
-
 char betaTX_Buffer[BUFFER_SIZE] = {0};
 char betaRX_Buffer[BUFFER_SIZE] = {0};
 
@@ -220,6 +219,7 @@ void GetAlphaRXTask(void *argument);
 void GetBetaRXTask(void *argument);
 void ToggleLED(void *argument);
 void toggleLED2(void *argument);
+void Start_MotorX_Recieve(void *argument);
 void Start_MotorY_Recieve(void *argument);
 
 /* USER CODE BEGIN PFP */
@@ -295,7 +295,6 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
 
 
 
@@ -398,7 +397,7 @@ int main(void)
   toggleLED2taskHandle = osThreadNew(toggleLED2, NULL, &toggleLED2task_attributes);
 
   /* creation of MotorX_Recieve */
-  MotorX_RecieveHandle = osThreadNew(Start_MotorY_Recieve, NULL, &MotorX_Recieve_attributes);
+  MotorX_RecieveHandle = osThreadNew(Start_MotorX_Recieve, NULL, &MotorX_Recieve_attributes);
 
   /* creation of MotorY_Recieve */
   MotorY_RecieveHandle = osThreadNew(Start_MotorY_Recieve, NULL, &MotorY_Recieve_attributes);
@@ -1058,15 +1057,6 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 		LoRa_SendMessage(alpha, betaAddress, from_alpha_message);
 	}
 
-//	if (GPIO_Pin == SENSOR_Pin) {  // Check if the sensor detects the laser
-//			hit = 1;
-//
-//
-//	   } else {
-//	      // Sensor did not detect the laser, turn off the blue LED and Laser
-//		   hit = 0;
-//
-//	    }
 
 
 }
@@ -1289,6 +1279,28 @@ void toggleLED2(void *argument)
   /* USER CODE END toggleLED2 */
 }
 
+/* USER CODE BEGIN Header_Start_MotorX_Recieve */
+/**
+* @brief Function implementing the MotorX_Recieve thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Start_MotorX_Recieve */
+void Start_MotorX_Recieve(void *argument)
+{
+  /* USER CODE BEGIN Start_MotorX_Recieve */
+  /* Infinite loop */
+  for(;;)
+  {
+	  char movement[10];
+	  osSemaphoreAcquire(MotorXSemHandle, osWaitForever);
+	  memcpy(movement,&MotorMessage,sizeof(movement[0]));
+	  __HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_2, x);
+    osDelay(1);
+  }
+  /* USER CODE END Start_MotorX_Recieve */
+}
+
 /* USER CODE BEGIN Header_Start_MotorY_Recieve */
 /**
 * @brief Function implementing the MotorY_Recieve thread.
@@ -1302,6 +1314,10 @@ void Start_MotorY_Recieve(void *argument)
   /* Infinite loop */
   for(;;)
   {
+	 char movement[10];
+	 osSemaphoreAcquire(MotorXSemHandle, osWaitForever);
+	 memcpy(movement,&MotorMessage,sizeof(movement[0]));
+	 __HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_1, y);
     osDelay(1);
   }
   /* USER CODE END Start_MotorY_Recieve */
