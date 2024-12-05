@@ -236,22 +236,10 @@ MessageElement processReceivedData(const char *data) {
             if (!strcmp("TOGGLE LED", message)){
             	osSemaphoreRelease(toggleLEDSemHandle);
             	osSemaphoreRelease(toggleLED2semHandle);
-            } else if(!strcmp("X,Left", message)){
+            } else if(!strcmp("MOVEX", message[1..5])){
             	osSemaphoreRelease(MotorXSemHandle);
-            } else if(!strcmp("X,Left_Fast", message)){
+            } else if(!strcmp("MOVEY", message[...5])){
             	osSemaphoreRelease(MotorXSemHandle);
-            } else if(!strcmp("X,Right", message)){
-            	osSemaphoreRelease(MotorXSemHandle);
-            } else if(!strcmp("X,Right_Fast", message)){
-            	osSemaphoreRelease(MotorXSemHandle);
-            } else if(!strcmp("Y,Left", message)){
-            	osSemaphoreRelease(MotorYSemHandle);
-            } else if(!strcmp("Y,Left_Fast", message)){
-            	osSemaphoreRelease(MotorYSemHandle);
-            } else if(!strcmp("Y,Right", message)){
-            	osSemaphoreRelease(MotorYSemHandle);
-            } else if(!strcmp("Y,Right_Fast", message)){
-            	osSemaphoreRelease(MotorYSemHandle);
             }
             // Process the message as needed sdf
         } else {
