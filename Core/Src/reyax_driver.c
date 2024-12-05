@@ -16,9 +16,11 @@ extern osSemaphoreId_t got_alpha_messageHandle;
 extern osSemaphoreId_t got_beta_messageHandle;
 extern osSemaphoreId_t toggleLEDSemHandle;
 extern osSemaphoreId_t toggleLED2semHandle;
+extern osSemaphoreId_t ServoMotorHandle;
 extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
+extern char MotorMessage[];
 
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
@@ -234,6 +236,10 @@ MessageElement processReceivedData(const char *data) {
             if (!strcmp("TOGGLE LED", message)){
             	osSemaphoreRelease(toggleLEDSemHandle);
             	osSemaphoreRelease(toggleLED2semHandle);
+            }else if(!strncmp("MOVE", message,4)){
+            	int elements = (sizeof(message)/sizeof(message[0])) -4;
+            	memcpy(MotorMessage,&message[3],elements*sizeof(MotorMessage[0]));
+            	osSemaphoreRelease(ServoMotorHandle);
             }
             // Process the message as needed sdf
         } else {

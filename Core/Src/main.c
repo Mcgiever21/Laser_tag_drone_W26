@@ -32,7 +32,7 @@
 
 // This is a test comment
 
-
+char MotorMessage[] = {0};
 
 /*********************antenna defines*******************/
 #define BUFFER_SIZE 50
@@ -1158,17 +1158,25 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-//void SendMotorCommand(uint16_t axisVariable, char Int, char messageData[])
-//{
-//	itoa(axisVariable, Int, 10);
-//	strncat(messageData, Int, strlen(Int));
-//	osDelay(500);
-//	MessageElement sample_from_alpha;
-//	sample_from_alpha.theType = OK_MSG;
-//	strncpy(sample_from_alpha.theBuffer, messageData, MAX_MESSAGE_LENGTH - 1);
-//	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-//	LoRa_SendMessage(alpha, betaAddress, messageData);
-//}
+
+
+
+/***********************************Motor sending control****************************/
+void SendMotorCommand(uint16_t axisVariable, char Int, char messageData[])
+{
+	itoa(axisVariable, Int, 10);
+	strncat(messageData, Int, strlen(Int));
+	osDelay(500);
+	MessageElement sample_from_alpha;
+	sample_from_alpha.theType = OK_MSG;
+	strncpy(sample_from_alpha.theBuffer, messageData, MAX_MESSAGE_LENGTH - 1);
+	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+	LoRa_SendMessage(alpha, betaAddress, messageData);
+}
+/***********************************Motor sending control****************************/
+
+
+
 
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
@@ -1524,6 +1532,8 @@ void StartGetJoystick(void *argument)
 		  if (x<=1200)
   		  {
   			  x = x + 50;
+  			char xData[] = "MOVEX";
+  			SendMotorCommand(x, xInt, xData);
   		  }
   		  osDelay(25);
   	  }
@@ -1532,6 +1542,8 @@ void StartGetJoystick(void *argument)
   		  if (x>=300)
   		  {
   			  x = x - 50;
+  			char xData[] = "MOVEX";
+  			  			SendMotorCommand(x, xInt, xData);
   		  }
   		  osDelay(25);
   	  }
@@ -1540,6 +1552,8 @@ void StartGetJoystick(void *argument)
   		  if (y<=1200)
   		  {
   			  y = y + 50;
+  			char yData[] = "MOVEY";
+  			 SendMotorCommand(y, yInt, yData);
   		  }
   		  osDelay(25);
 	  	  }
@@ -1549,6 +1563,8 @@ void StartGetJoystick(void *argument)
   		  if (y>=300)
   		  {
   			  y = y - 50;
+  			  char yData[] = "MOVEY";
+			  SendMotorCommand(y, yInt, yData);
   		  }
   		  osDelay(25);
   	  }
