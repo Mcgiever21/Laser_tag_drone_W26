@@ -16,6 +16,8 @@ extern osSemaphoreId_t got_alpha_messageHandle;
 extern osSemaphoreId_t got_beta_messageHandle;
 extern osSemaphoreId_t toggleLEDSemHandle;
 extern osSemaphoreId_t toggleLED2semHandle;
+extern osSemaphoreId_t MotorXSemHandle;
+extern osSemaphoreId_t MotorYSemHandle;
 extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
@@ -234,6 +236,22 @@ MessageElement processReceivedData(const char *data) {
             if (!strcmp("TOGGLE LED", message)){
             	osSemaphoreRelease(toggleLEDSemHandle);
             	osSemaphoreRelease(toggleLED2semHandle);
+            } else if(!strcmp("X,Left", message)){
+            	osSemaphoreRelease(MotorXSemHandle);
+            } else if(!strcmp("X,Left_Fast", message)){
+            	osSemaphoreRelease(MotorXSemHandle);
+            } else if(!strcmp("X,Right", message)){
+            	osSemaphoreRelease(MotorXSemHandle);
+            } else if(!strcmp("X,Right_Fast", message)){
+            	osSemaphoreRelease(MotorXSemHandle);
+            } else if(!strcmp("Y,Left", message)){
+            	osSemaphoreRelease(MotorYSemHandle);
+            } else if(!strcmp("Y,Left_Fast", message)){
+            	osSemaphoreRelease(MotorYSemHandle);
+            } else if(!strcmp("Y,Right", message)){
+            	osSemaphoreRelease(MotorYSemHandle);
+            } else if(!strcmp("Y,Right_Fast", message)){
+            	osSemaphoreRelease(MotorYSemHandle);
             }
             // Process the message as needed sdf
         } else {
