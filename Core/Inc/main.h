@@ -59,6 +59,8 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define EnableBatteries_Pin GPIO_PIN_0
+#define EnableBatteries_GPIO_Port GPIOC
 #define SENSOR_Pin GPIO_PIN_0
 #define SENSOR_GPIO_Port GPIOA
 #define SENSOR_EXTI_IRQn EXTI0_IRQn
