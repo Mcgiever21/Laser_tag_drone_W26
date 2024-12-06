@@ -592,115 +592,6 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-
-
-/****************Lights(hit counter)*******************/
-
-/*I'm going to suject something different such as a swithc case in the while loop:
-or throw all of this in the interupt call back and make this interupt a high priority than the others.
-so that if you are hit, the controls don't work until the time out sequence has finished.
-  */
-//
-//	  if (hit) { // Check if the interrupt has set the `hit` variable
-//	  	          ir_counter++; // Increment the counter
-//	  	          hit = 0; // Reset the hit flag
-//
-//	  	          if (ir_counter >= 3) {
-//	  	              // If IR light detected 3 times, show red_and_white effect
-//	  	        	  purple();
-//	  	              Set_Brightness(45); // Adjust brightness
-//	  	              WS2812_Send();
-//	  	              osDelay(5000); // Pause for effect
-//	  	              ir_counter = 0; // Reset counter
-//
-//	  	          } else {
-//	  	              // If fewer than 3 detections, just turn red
-//	  	        	  rainbow_effect_right();
-//	  	              Set_Brightness(45); // Adjust brightness
-//	  	              WS2812_Send();
-//	  	              osDelay(5000);
-//	  	          }
-//
-//	  	          // Turn off LEDs after effect
-//	  	          off();
-//	  	          Set_Brightness(45); // Adjust brightness
-//	  	          WS2812_Send(); // Send updated LED data to the strip
-//	  	      }
-/****************Lights(hit counter)*******************/
-
-
-
-/*****************Motor Controls***********************/
-//	  if (value_adc[0]>=3700)  // towards xplus
-//	  {
-//		  if (x<=1200)
-//		  {
-//			  char xData[] = "MOVEX";
-//			  x = x + 50;
-//			  SendMotorCommand(x, xInt, xData);
-//		  }
-//	  }
-//	  if (value_adc[0]<=300)  // towards xplus
-//	  {
-//		  if (x>=300)
-//		  {
-//			  char xData[] = "MOVEX";
-//			  x = x - 50;
-//			  SendMotorCommand(x, xInt, xData);
-//		  }
-//	  }
-//
-//	  if ((value_adc[1]>=3900))   // towards yplus
-//	  {
-//		  if (y<=1200)
-//		  {
-//			  char yData[] = "MOVEY";
-//			  y = y + 50;
-//			  SendMotorCommand(y, yInt, yData);
-//		  }
-//	  }
-//
-//	  if ((value_adc[1]<=200))  // ymin
-//	  {
-//		  if (y>=300)
-//		  {
-//			  char yData[] = "MOVEY";
-//			  y = y - 50;
-//			  SendMotorCommand(y, yInt, yData);
-//		  }
-//	  }
-/****************Motor Controls************************/
-
-
-/****************Lights(hit counter)*******************/
-//	  if (hit == 1) { // Check if the interrupt has set the `hit` variable
-//	 	          ir_counter++; // Increment the counter
-//	 	          hit = 0; // Reset the hit flag
-//
-//	 	          if (ir_counter >= 3) {
-//	 	              // If IR light detected 3 times, show red_and_white effect
-//	 	        	  purple();
-//	 	              Set_Brightness(45); // Adjust brightness
-//	 	              WS2812_Send();
-//	 	              osDelay(5000); // Pause for effect
-//	 	              ir_counter = 0; // Reset counter
-//
-//	 	          } else {
-//	 	              // If fewer than 3 detections, just turn red
-//	 	        	  rainbow_effect_right();
-//	 	              Set_Brightness(45); // Adjust brightness
-//	 	              WS2812_Send();
-//	 	              osDelay(5000);
-//	 	          }
-//
-//	 	          // Turn off LEDs after effect
-//	 	          off();
-//	 	          Set_Brightness(45); // Adjust brightness
-//	 	          WS2812_Send(); // Send updated LED data to the strip
-//	 	      }
-/****************Lights(hit counter)*******************/
-
-
   }
   /* USER CODE END 3 */
 }
@@ -1115,10 +1006,20 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(EnableBatteries_GPIO_Port, EnableBatteries_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, LED2_Pin|LED1_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : EnableBatteries_Pin */
+  GPIO_InitStruct.Pin = EnableBatteries_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(EnableBatteries_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : SENSOR_Pin */
   GPIO_InitStruct.Pin = SENSOR_Pin;
