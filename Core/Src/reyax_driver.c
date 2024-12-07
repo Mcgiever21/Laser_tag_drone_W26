@@ -243,7 +243,7 @@ MessageElement processReceivedData(const char *data) {
         // Handle unknown responses or commands
         printf("Unknown data received: %s\n", data);
     }
-    theElement.theType    = theMessageType;
+    theElement.theType = theMessageType;
 	osSemaphoreRelease(got_alpha_messageHandle);
     return theElement;
 }
