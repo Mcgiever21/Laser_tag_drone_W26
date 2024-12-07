@@ -485,8 +485,8 @@ int main(void)
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
 
-  alphaUART = &huart1;
-  betaUART = &huart3;
+  alphaUART = &huart1;	// alpha uart
+  betaUART = &huart3;	// beta uart
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 
@@ -569,9 +569,9 @@ int main(void)
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* creation of AlphaRXTask */
-  AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
+//  AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
   /* creation of BetaRXTask */
-  BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
+//  BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
 	/* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
