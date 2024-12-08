@@ -569,9 +569,9 @@ int main(void)
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* creation of AlphaRXTask */
-//  AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
+  AlphaRXTaskHandle = osThreadNew(GetAlphaRXTask, NULL, &AlphaRXTask_attributes);
   /* creation of BetaRXTask */
-//  BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
+  BetaRXTaskHandle = osThreadNew(GetBetaRXTask, NULL, &BetaRXTask_attributes);
 	/* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
@@ -1263,6 +1263,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			{
             beta_element = processReceivedData(betaRX_Buffer);
 			betaRX_Index = 0;
+			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
 			betaDataReadyFlag = 1;
 			}
     	else
@@ -1299,6 +1300,8 @@ void StartDefaultTask(void *argument)
   /* USER CODE BEGIN 5 */
   /* Infinite loop */
 	printf("\033\143"); //Clear the terminal
+
+//	osDelay(5000);
 
 	char from_alpha_message[] = "TOGGLE LED";
 	char from_beta_message[] = " Greetings from beta";

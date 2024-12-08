@@ -20,6 +20,9 @@ extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
 
+//global variables
+uint16_t loop_count = 0;
+
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
     if (strstr(response, "+OK") == response) {
@@ -96,8 +99,11 @@ uint8_t *the_byte;
     HAL_UART_Receive_IT(the_uart, the_byte, 1);
     HAL_UART_Transmit(the_uart, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
 
+    loop_count += 1;
     osDelay(200);
+    printf("Sent %s\r\n", cmd);
 	printf("Waited 200ms \r\n");
+	printf("Loop Count %d\r\n", loop_count);
 
     // Wait for the OK
 	}
@@ -230,6 +236,7 @@ MessageElement processReceivedData(const char *data) {
             printf("  Message: %s\n\r", message);
             printf("  RSSI: %d\n\r", rssi);
             printf("  SNR: %d\n\r", snr);
+
 
             if (!strcmp("TOGGLE LED", message)){
             	osSemaphoreRelease(toggleLEDSemHandle);
