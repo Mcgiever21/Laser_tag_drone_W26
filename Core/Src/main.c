@@ -1162,6 +1162,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			{
             beta_element = processReceivedData(betaRX_Buffer);
 			betaRX_Index = 0;
+			HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1);
 			betaDataReadyFlag = 1;
 			}
     	else
@@ -1177,7 +1178,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         }
 
 	}
-
 
 
 
