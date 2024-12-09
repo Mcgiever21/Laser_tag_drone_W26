@@ -106,6 +106,33 @@ int ir_counter = 0;
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
 
+
+/**********************************************************************************
+ *
+ * Peripheral uses
+ *
+ * Timer 1 ch 1 - LED array from Sadie
+ * PMW ch 1 - LED array from Sadie
+ * ADC 1  - motors from Neill
+ * timer 2 ch 2/1 - motors from Neill motors X/Y
+ * Uart 1 - Alpha
+ * Uart 3 - Beta
+ * Uart 2 - USB Port
+ *
+ *
+ * Pinouts
+ *
+ * PA1 - motor signal out
+ * PA15 motor signal out
+ * PA4 joystick move in
+ * PA7 joystick move in
+ * PC4 Uart 3 tx
+ * PC5 Uart 3 rx
+ * PB14 toggle button (LED test and Laser trigger from joystick)
+ * PA9 Uart 1 tx
+ * PA10 Uart 1 rx
+ * PC0 enable battery uses through transistor switch
+ *********************************************************************************/
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
