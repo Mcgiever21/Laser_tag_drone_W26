@@ -21,6 +21,8 @@ extern uint8_t alphabyteReceived;
 extern uint8_t betabyteReceived;
 extern UART_HandleTypeDef *alphaUART,*betaUART;
 extern char MotorMessage[];
+extern uint16_t x;
+extern uint16_t y;
 
 ////  Parse the message type
 messageType parseMessageType(const char *response) {
@@ -237,9 +239,29 @@ MessageElement processReceivedData(const char *data) {
             	osSemaphoreRelease(toggleLEDSemHandle);
             	osSemaphoreRelease(toggleLED2semHandle);
             }else if(!strncmp("MOVE", message,4)){
-            	int elements = (sizeof(message)/sizeof(message[0])) -4;
-            	memcpy(MotorMessage,&message[3],elements*sizeof(MotorMessage[0]));
-            	osSemaphoreRelease(ServoMotorHandle);
+                int elements = strlen(message) - 4;  // Get remaining characters after "MOVE"
+
+                // Copy portion of message starting from message[4] into MotorMessage
+                memcpy(MotorMessage, &message[4], elements);
+
+                // Check if MotorMessage starts with 'X' or 'Y'
+                if (MotorMessage[0] == 'X') {
+                    char x_buffer[6]; // To store 5 characters + null terminator
+                    strncpy(x_buffer, &MotorMessage[1], 5); // Copy MotorMessage[1] through MotorMessage[5]
+                    x_buffer[5] = '\0'; // Null-terminate to avoid issues
+                    x = atoi(x_buffer); // Convert 5-character string to an integer
+                }
+                else if (MotorMessage[0] == 'Y') {
+                    char y_buffer[6]; // To store 5 characters + null terminator
+                    strncpy(y_buffer, &MotorMessage[1], 5); // Copy MotorMessage[1] through MotorMessage[5]
+                    y_buffer[5] = '\0'; // Null-terminate to avoid issues
+                    y = atoi(y_buffer); // Convert 5-character string to an integer
+                }
+//            	int elements = (sizeof(message)/sizeof(message[0])) -4;
+//            	memcpy(MotorMessage,&message[3],elements*sizeof(MotorMessage[0]));
+//            	if (MotorMessage[0] == 'X'){x = MotorMessage[1-5];}
+//            	else if(MotorMessage[0] == 'Y'){y = (MotorMessage[1-5]);}
+//            	osSemaphoreRelease(ServoMotorHandle);
             }
             // Process the message as needed sdf
         } else {

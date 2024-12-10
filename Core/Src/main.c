@@ -1090,16 +1090,16 @@ static void MX_GPIO_Init(void)
 
 
 /***********************************Motor sending control****************************/
-void SendMotorCommand(uint16_t axisVariable, char Int, char messageData[])
+void SendMotorCommand(uint16_t axisMeasurement, char intToChar, char moveMessage[])
 {
-	itoa(axisVariable, Int, 10);
-	strncat(messageData, Int, strlen(Int));
+	itoa(axisMeasurement, intToChar, 10);
+	strncat(moveMessage, intToChar, strlen(intToChar));
 	osDelay(500);
 	MessageElement sample_from_alpha;
 	sample_from_alpha.theType = OK_MSG;
-	strncpy(sample_from_alpha.theBuffer, messageData, MAX_MESSAGE_LENGTH - 1);
+	strncpy(sample_from_alpha.theBuffer, moveMessage, MAX_MESSAGE_LENGTH - 1);
 	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-	LoRa_SendMessage(alpha, betaAddress, messageData);
+	LoRa_SendMessage(alpha, betaAddress, moveMessage);
 }
 /***********************************Motor sending control****************************/
 
@@ -1471,7 +1471,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  x = x - 50;
   			char xData[] = "MOVEX";
-  			  			SendMotorCommand(x, xInt, xData);
+  			SendMotorCommand(x, xInt, xData);
   		  }
   		  osDelay(25);
   	  }
@@ -1481,7 +1481,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  y = y + 50;
   			char yData[] = "MOVEY";
-  			 SendMotorCommand(y, yInt, yData);
+  			SendMotorCommand(y, yInt, yData);
   		  }
   		  osDelay(25);
 	  	  }
