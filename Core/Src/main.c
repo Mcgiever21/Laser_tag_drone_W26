@@ -1090,16 +1090,47 @@ static void MX_GPIO_Init(void)
 
 
 /***********************************Motor sending control****************************/
-void SendMotorCommand(uint16_t axisMeasurement, char intToChar, char moveMessage[])
-{
-	itoa(axisMeasurement, intToChar, 10);
-	strncat(moveMessage, intToChar, strlen(intToChar));
-	osDelay(500);
-	MessageElement sample_from_alpha;
-	sample_from_alpha.theType = OK_MSG;
-	strncpy(sample_from_alpha.theBuffer, moveMessage, MAX_MESSAGE_LENGTH - 1);
-	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
-	LoRa_SendMessage(alpha, betaAddress, moveMessage);
+//void SendMotorCommand(uint16_t axisMeasurement, char intToChar, char moveMessage[])
+//{
+//	char buffer[50];
+//	printf("int axisMeasurement: %d\n\r", axisMeasurement);
+//	snprintf(intToChar, sizeof(intToChar), "%d", axisMeasurement);
+////	itoa(axisMeasurement, intToChar, 10);
+//	printf("char[] axisMeasurement: %s\n\r", intToChar);
+//	snprintf(buffer, sizeof(buffer), "%s", moveMessage, intToChar);
+////	strncat(moveMessage, intToChar, strlen(intToChar));
+//	osDelay(500);
+//	MessageElement sample_from_alpha;
+//	sample_from_alpha.theType = OK_MSG;
+//	strncpy(sample_from_alpha.theBuffer, buffer, MAX_MESSAGE_LENGTH - 1);
+//	HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); //start receiving messages before a command
+//	LoRa_SendMessage(alpha, betaAddress, buffer);
+//}
+
+void SendMotorCommand(uint16_t axisMeasurement, char moveMessage[]){
+    char intToChar[6]; // Max 5 digits for uint16_t + 1 for null terminator
+    char buffer[50];   // Combined message buffer
+
+    // Convert uint16_t to string
+    snprintf(intToChar, sizeof(intToChar), "%u", axisMeasurement); // Use %u for unsigned integer
+    printf("int axisMeasurement: %d\n\r", axisMeasurement);
+    printf("char[] axisMeasurement: %s\n\r", intToChar);
+
+    // Concatenate moveMessage with the converted string
+    snprintf(buffer, sizeof(buffer), "%s%s", moveMessage, intToChar);
+    printf("Full moveMessage: %s\n\r", buffer); // Debug print
+
+    osDelay(500);
+
+    // Fill in MessageElement
+    MessageElement sample_from_alpha;
+    sample_from_alpha.theType = OK_MSG;
+    strncpy(sample_from_alpha.theBuffer, buffer, MAX_MESSAGE_LENGTH - 1);
+    sample_from_alpha.theBuffer[MAX_MESSAGE_LENGTH - 1] = '\0'; // Ensure null termination
+
+    // Send the command via UART and LoRa
+    HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); // Start receiving messages before command
+    LoRa_SendMessage(alpha, betaAddress, buffer);
 }
 /***********************************Motor sending control****************************/
 
@@ -1461,7 +1492,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  x = x + 50;
   			char xData[] = "MOVEX";
-  			SendMotorCommand(x, xInt, xData);
+  			SendMotorCommand(x, xData);
   		  }
   		  osDelay(25);
   	  }
@@ -1471,7 +1502,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  x = x - 50;
   			char xData[] = "MOVEX";
-  			SendMotorCommand(x, xInt, xData);
+  			SendMotorCommand(x, xData);
   		  }
   		  osDelay(25);
   	  }
@@ -1481,7 +1512,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  y = y + 50;
   			char yData[] = "MOVEY";
-  			SendMotorCommand(y, yInt, yData);
+  			SendMotorCommand(y, yData);
   		  }
   		  osDelay(25);
 	  	  }
@@ -1492,7 +1523,7 @@ void StartGetJoystick(void *argument)
   		  {
   			  y = y - 50;
   			  char yData[] = "MOVEY";
-			  SendMotorCommand(y, yInt, yData);
+			  SendMotorCommand(y, yData);
   		  }
   		  osDelay(25);
   	  }
