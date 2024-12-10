@@ -271,7 +271,7 @@ MessageElement processReceivedData(const char *data) {
 //					printf("x value: %d\n\r", x);
 //				}
 //				else if(MotorMessage[0] == 'Y'){y = (MotorMessage[1-5]);}
-//				osSemaphoreRelease(ServoMotorHandle);
+				osSemaphoreRelease(ServoMotorHandle);
 //            }
             }
             // Process the message as needed sdf
