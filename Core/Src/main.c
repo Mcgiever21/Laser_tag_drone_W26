@@ -1119,7 +1119,7 @@ void SendMotorCommand(uint16_t axisMeasurement, char moveMessage[]){
     sample_from_alpha.theBuffer[MAX_MESSAGE_LENGTH - 1] = '\0'; // Ensure null termination
 
     // Send the command via UART and LoRa
-    HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); // Start receiving messages before command
+//    HAL_UART_Receive_IT(betaUART, &betabyteReceived, 1); // Start receiving messages before command
     LoRa_SendMessage(alpha, betaAddress, buffer);
 }
 /***********************************Motor sending control****************************/
@@ -1467,13 +1467,21 @@ void Show_Hit_Task(void *argument)
 * @retval None
 */
 /* USER CODE END Header_StartGetJoystick */
+
+
+
 void StartGetJoystick(void *argument)
 {
   /* USER CODE BEGIN StartGetJoystick */
+//#define DISABLE_JOYSTICK
   /* Infinite loop */
   for(;;)
   {
-	  osSemaphoreAcquire(JoyStickHandle, osWaitForever);
+	  osDelay(1);	//for beta
+#ifndef DISBLE_JOYSTICK
+  }
+
+	  osSemaphoreAcquire(JoyStickHandle, osWaitForever);	// leave commented
 	  HAL_ADC_Start_DMA(&hadc1,(uint32_t*) value_adc, adcChannelCount);
 
 	  if (value_adc[0]>=3700)  // towards xplus
@@ -1486,7 +1494,7 @@ void StartGetJoystick(void *argument)
   		  }
   		  osDelay(25);
   	  }
-  	  if (value_adc[0]<=300)  // towards xplus
+  	  if (value_adc[0]<=300)  // towards xminus
   	  {
   		  if (x>=300)
   		  {
@@ -1517,10 +1525,11 @@ void StartGetJoystick(void *argument)
   		  }
   		  osDelay(25);
   	  }
-  	  osSemaphoreRelease(JoyStickHandle);
+  	  osSemaphoreRelease(JoyStickHandle);	//leave commented
 
     osDelay(50);
-  }
+
+#endif
   /* USER CODE END StartGetJoystick */
 }
 
@@ -1537,10 +1546,10 @@ void StartSetServo(void *argument)
   /* Infinite loop */
   for(;;)
   {
-	osSemaphoreAcquire(ServoMotorHandle, osWaitForever);
+    //osSemaphoreAcquire(ServoMotorHandle, osWaitForever);
 	__HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_2, x);
 	__HAL_TIM_SET_COMPARE(&htim2,TIM_CHANNEL_1, y);
-	osSemaphoreRelease(ServoMotorHandle);
+    //osSemaphoreRelease(ServoMotorHandle);
     osDelay(50);
   }
   /* USER CODE END StartSetServo */
